@@ -1,0 +1,17 @@
+name: Web checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: npm run build
+      - run: python3 -m py_compile tools/export_blender.py
+      - run: zstd -t blender/SiC_Membrane_Hall.blend

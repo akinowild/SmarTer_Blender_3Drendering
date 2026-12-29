@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>SmarTer · 碳化硅平板膜交互实训</title>
+    <link rel="stylesheet" href="./src/app.css" />
+  </head>
+  <body>
+    <header>
+      <svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true">
+        <path fill="#087cf0" d="M4 19C7 11 16 9 20 1c2 5 11 10 14 16-8-5-17 7-30 2Z" />
+        <path fill="#08bdbd" d="M3 22c14 5 24-9 33-2 0 3 0 5-1 7-11-6-19 8-31 1Z" />
+        <path fill="#084fbe" d="M6 32c13 3 18-8 28-2-5 10-21 11-28 2Z" />
+      </svg>
+      <strong>SmarTer</strong><i></i>
+      <h1>碳化硅平板膜交互实训</h1>
+      <div class="grow"></div>
+      <span class="env">仿真环境</span
+      ><button id="help" title="操作指南" data-icon="help"><span>操作指南</span></button
+      ><button id="full" title="全屏" data-icon="full"></button>
+    </header>
+    <main>
+      <div id="stage">
+        <canvas id="hall" aria-label="平板膜交互三维场景"></canvas>
+        <div id="labels"></div>
+        <div class="caption"><b>01</b> 平板膜安装区</div>
+        <div id="tools">
+          <button id="tags" data-icon="tag" title="显示或隐藏标注" class="selected"></button
+          ><button id="plus" title="放大" data-icon="plus"></button
+          ><button id="minus" title="缩小" data-icon="minus"></button
+          ><button id="home" title="重置相机" data-icon="focus"></button>
+        </div>
+        <div id="views">
+          <button data-view="0" data-icon="cube">全景</button
+          ><button data-view="1" data-icon="top">俯视</button
+          ><button data-view="2" data-icon="focus">膜塔</button
+          ><button data-view="3" data-icon="cut">剖面</button
+          ><button data-view="4" data-icon="crane">行车</button>
+        </div>
+        <div id="legend"></div>
+        <div id="loader">
+          <div class="spin"></div>
+          正在载入膜池与吊装设备…
+        </div>
+      </div>
+      <aside>
+        <div id="panel">
+          <div class="row title">
+            <span data-icon="sliders"></span>操作控制台
+            <div class="grow"></div>
+            <small id="mode"></small>
+          </div>
+          <div id="steps"></div>
+          <div class="row">
+            <h2 id="title"></h2>
+            <em id="count"></em>
+          </div>
+          <p id="hint"></p>
+          <div id="actions"></div>
+          <button id="primary"></button>
+          <div id="secondary"></div>
+        </div>
+        <div id="meters">
+          <div class="row title">
+            <span data-icon="pulse"></span><span id="metricsTitle"></span>
+            <div class="grow"></div>
+            <small>模拟数据</small>
+          </div>
+          <div id="stats"></div>
+        </div>
+      </aside>
+      <footer>
+        <div class="player">
+          <button id="play"></button><button id="reset" data-icon="reset" title="重置全部"></button
+          ><button id="speed" title="切换倍速">1×</button>
+        </div>
+        <nav id="nav"></nav>
+      </footer>
+    </main>
+    <dialog>
+      <div class="row">
+        <h2>操作指南</h2>
+        <div class="grow"></div>
+        <button id="close" data-icon="close" title="关闭"></button>
+      </div>
+      <h3>观察现场</h3>
+      <p>
+        拖动画面旋转，滚轮或双指缩放，按住右键拖动可平移。点击「剖面」查看池壁内侧，点击「行车」观察桥架和卷扬机。
+      </p>
+      <h3>安装与调试</h3>
+      <p>
+        按控制台提示执行当前动作。四根钢索可分别挂接，起升、横移和下放可用滑块控制。位置对准后即可下放。点击「自动演示」从当前步骤连续播放，再次点击暂停并切回手动。
+      </p>
+      <h3>水处理与清洗</h3>
+      <p>
+        底部章节可载入各环节的预设起点，切换时会重置过程数据。注水后可调抽吸负压、切换曝气与补水。青色表示产水，橙色表示反洗或排污。清洗结束后自动计算恢复流量。
+      </p>
+      <p class="notice">
+        极膜环境科技 · 水务精灵<br />基于 Blender 场景的交互示意。水处理时间按 120
+        倍压缩，读数来自简化模型。未连接现场设备，不能作为吊装、工艺设定或安全培训的依据。
+      </p>
+    </dialog>
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>

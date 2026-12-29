@@ -1,0 +1,94 @@
+# SmarTer · 碳化硅平板膜三维交互实训
+
+在浏览器中操作一座碳化硅平板膜池。从挂接四根钢索、移动行车、安装 A21 膜塔，到注水、抽吸过滤和清洗恢复，整个流程有 15 个步骤。01 号池可操作，02 号池用于展示曝气效果。
+
+![SmarTer 实训界面，左侧为膜池与吊装设备，右侧为操作控制台](docs/preview.jpg)
+
+## 快速开始
+
+安装 Node.js 22 或更高版本。运行网页不需要安装 Blender，也不依赖外部 CDN。
+
+```bash
+git clone https://github.com/akinowild/SmarTer_Blender_3Drendering.git
+cd SmarTer_Blender_3Drendering
+npm ci
+npm run dev
+```
+
+打开 [http://127.0.0.1:5173](http://127.0.0.1:5173)，点左下角的 **自动演示**。默认倍速下全程约 93 秒。再次点击可暂停，保留现场画面和监测读数。按 `Ctrl+C` 停止服务。
+
+使用支持 WebGL 2 和 `DecompressionStream` 的现代浏览器，并开启硬件加速。开发服务器只监听本机，可用环境变量 `PORT` 更改端口。
+
+## 手动体验
+
+| 章节 | 可以操作的内容 | 建议观察 |
+| --- | --- | --- |
+| 膜塔安装 | 安装定位支架，依次挂接四根吊索，控制起升、小车横移、桥架纵移和下放，锁定、脱钩并接管 | 用「行车」看桥架，用「膜塔」看吊耳。两轴靠近目标后会自动吸附 |
+| 膜池注水 | 调节进水阀开度、暂停注水、开启排水 | 用「剖面」看水位变化。演示水深达到 1.92 m 后关阀 |
+| 抽吸过滤 | 启动产水泵、调整负压、切换曝气和补水 | 青色粒子表示产水方向。关闭补水，观察水深降至 1.76 m 时停泵 |
+| 膜清洗 | 停泵隔离、曝气擦洗、清水反洗、排水喷淋、排污补水、恢复过滤 | 橙色粒子表示反洗或排污。结束时可比较模拟流量 |
+
+- **切换章节** 会载入该章节的预设起点，重置当前模拟数据。手动过滤会持续运行，点击「进入清洗」继续。
+- **观察现场** 时拖动旋转，滚轮缩放，右键或按住 Shift 拖动平移。触屏支持单指旋转和双指缩放。右上工具栏可开关标注、复位相机。
+- **调节节奏** 时点击倍速按钮，在 0.5×、1×、2×、4× 之间切换。
+
+## 构建、交付与部署
+
+```bash
+npm run check
+npm run build
+```
+
+| 构建结果 | 用途 |
+| --- | --- |
+| `dist/web/` | 将目录内的全部文件按原有层级部署到静态服务器。支持网站子目录 |
+| `dist/SmarTer-offline.html` | 用浏览器直接打开。脚本、样式、Three.js 与场景均内嵌，适合断网演示 |
+
+直接双击 `web/index.html` 可能触发浏览器的本地模块限制。请用开发服务器或生成的离线文件。部署时应将 `.js` 作为 JavaScript 返回，`hall.bin` 作为二进制文件返回。该文件自身已有 gzip 封装，切勿将其内部压缩直接声明为 HTTP 的 `Content-Encoding: gzip`，否则浏览器会先行解压。
+
+## 目录与职责
+
+| 路径 | 说明 |
+| --- | --- |
+| [blender/SiC_Membrane_Hall.blend](blender/SiC_Membrane_Hall.blend) | Blender 可编辑源场景，包含膜塔、厂房、吊具、池体、管道及内嵌字体 |
+| [tools/export_blender.py](tools/export_blender.py) | 从 Blender 场景抽取分组网格、量化顶点并压缩 |
+| [web/assets/hall.bin](web/assets/hall.bin) | 已导出的运行时场景，随仓库提交 |
+| [web/src/scene.js](web/src/scene.js) | 三维渲染、相机、钢索、膜塔实例、进水立管、泵和粒子 |
+| [web/src/sim.js](web/src/sim.js) | 步骤状态、联动、液位、产水和污染程度的演示模型 |
+| [web/src/app.js](web/src/app.js) | 控制台、输入事件、状态反馈和动画循环 |
+| [web/index.html](web/index.html) 与 [web/src/app.css](web/src/app.css) | 页面结构与响应式布局 |
+| [tools/serve.mjs](tools/serve.mjs) 与 [tools/build.mjs](tools/build.mjs) | 本地开发服务与离线打包 |
+| [tests/](tests/) | Node.js 内置测试框架运行的流程和资源校验 |
+
+## 修改 Blender 场景
+
+1. 使用 Blender 5.3.1 打开 `blender/SiC_Membrane_Hall.blend`。模型已内嵌中文字体，公开副本清除了原电脑的用户目录信息。
+2. 编辑并保存场景。导出器依赖集合名称前缀和对象坐标。调整膜塔位置、池体尺寸或管道时，同步检查 `scene.js` 中的吊索挂点、目标工位和流线。
+3. 将 Blender 可执行文件加入 `PATH`，在项目根目录运行下列命令。
+
+```bash
+npm run export:scene
+npm run check
+npm run build
+```
+
+导出脚本读取源文件，更新 `web/assets/hall.bin`。它会检查七个必需分组及坐标量化范围。网格按材质合批，膜塔在网页中复用实例。水面、气泡、可伸缩钢索和部分管件由网页动态创建。静态渲染与实时画面存在差异。
+
+**模型变更请同时提交 `.blend` 与 `hall.bin`**，并在浏览器里复查挂接、对位、脱钩、剖面、水流和反洗。构建产物和 Blender 自动备份由 Git 忽略。
+
+## 验证
+
+- `npm test` 运行仿真和场景资源测试。覆盖四档倍速、低水位停泵、手动吊装、排水、暂停续播、网格长度及分组。
+- `npm run check` 先检查 JavaScript 语法，再运行全部测试。
+- 修改模型后，请按上节运行导出命令。仅通过前端测试无法验证 Blender 内的吊点与管路位置。
+
+## 模拟边界
+
+本项目用于工艺讲解和操作演示，未连接 PLC 或现场设备。水处理段的模拟时间按 120 倍压缩，播放倍速在此基础上生效。过滤流量根据表压幅值与模拟污染程度估算，累计量为毛产水量。注水、排污与清洗采用分段动画，未计算完整物料衡算。演示阈值、吊装路径及清洗强度均不可作为设备选型、施工校核、现场控制或安全作业依据。
+
+## 第三方资源
+
+- Three.js r180 以本地模块随项目提供，见 [MIT 许可](web/vendor/three/LICENSE.txt)。
+- 模型内嵌 Source Han Sans CN Bold 1.000，Copyright © 2014 Adobe Systems Incorporated。随附该版本字体声明的 [Apache License 2.0](blender/Apache-2.0.txt)。
+
+以上许可分别适用于对应的第三方资源。本仓库未另行指定项目源码或场景的开源许可。

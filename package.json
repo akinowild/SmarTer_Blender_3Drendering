@@ -1,0 +1,15 @@
+{
+  "name": "smarter-blender-3drendering",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "SmarTer 碳化硅平板膜三维交互实训",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "node tools/serve.mjs",
+    "test": "node --test",
+    "check": "node --check web/src/app.js && node --check web/src/scene.js && node --check web/src/sim.js && node --check tools/serve.mjs && node --check tools/build.mjs && node --test",
+    "build": "node tools/build.mjs",
+    "export:scene": "blender --background blender/SiC_Membrane_Hall.blend --disable-autoexec --python-exit-code 1 --python tools/export_blender.py"
+  }
+}

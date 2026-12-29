@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>SmarTer · 柱式陶瓷膜车间</title>
+    <link rel="stylesheet" href="./src/app.css" />
+  </head>
+  <body>
+    <header>
+      <svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true">
+        <path fill="#087cf0" d="M4 19C7 11 16 9 20 1c2 5 11 10 14 16-8-5-17 7-30 2Z" />
+        <path fill="#08bdbd" d="M3 22c14 5 24-9 33-2 0 3 0 5-1 7-11-6-19 8-31 1Z" />
+        <path fill="#084fbe" d="M6 32c13 3 18-8 28-2-5 10-21 11-28 2Z" />
+      </svg>
+      <strong>SmarTer</strong><i></i>
+      <h1>柱式陶瓷膜车间</h1>
+      <div class="grow"></div>
+      <span class="env">模拟运行</span><button id="fault" data-icon="alert">故障演练</button
+      ><button id="help" title="操作指南" data-icon="help"><span>操作指南</span></button
+      ><button id="full" title="全屏" data-icon="full"></button>
+    </header>
+    <main>
+      <div id="stage">
+        <img id="poster" alt="Blender 车间渲染" src="./assets/hall.webp" /><canvas
+          id="hall"
+          aria-label="柱式陶瓷膜三维交互车间"
+        ></canvas>
+        <div id="labels"></div>
+        <div class="caption"><b>M01</b><span id="loc">柱式膜组 · X200</span></div>
+        <div id="tools">
+          <button id="tags" data-icon="tag" title="显示或隐藏标注" class="selected"></button
+          ><button id="plus" title="放大" data-icon="plus"></button
+          ><button id="minus" title="缩小" data-icon="minus"></button
+          ><button id="home" title="重置相机" data-icon="focus"></button>
+        </div>
+        <div id="views">
+          <button data-view="0" data-icon="cube">全景</button
+          ><button data-view="1" data-icon="top">俯视</button
+          ><button data-view="2" data-icon="focus">膜组</button
+          ><button data-view="3" data-icon="cut">膜芯</button
+          ><button data-view="4" data-icon="crane">吊装</button
+          ><button data-view="5" data-icon="pump">泵组</button>
+        </div>
+        <div id="legend"></div>
+        <div id="alt" hidden>静态视图 · 数据模拟</div>
+        <div id="loader">
+          <div class="spin"></div>
+          正在载入柱式陶瓷膜车间…
+        </div>
+      </div>
+      <aside>
+        <div id="panel">
+          <div class="row title">
+            <span data-icon="sliders"></span>操作控制台
+            <div class="grow"></div>
+            <small id="mode"></small>
+          </div>
+          <div id="steps"></div>
+          <div class="row">
+            <h2 aria-live="polite" id="title"></h2>
+            <em id="count"></em>
+          </div>
+          <p id="hint"></p>
+          <div id="actions"></div>
+          <button id="primary"></button>
+          <div id="secondary"></div>
+          <div id="signals"></div>
+        </div>
+        <div id="meters">
+          <div class="row title">
+            <span data-icon="pulse"></span><span id="metricsTitle"></span>
+            <div class="grow"></div>
+            <small>模拟数据</small>
+          </div>
+          <div id="stats"></div>
+          <div id="trend" hidden>
+            <div class="row">产水趋势 <small>m³/h</small></div>
+            <svg viewBox="0 0 300 36" preserveAspectRatio="none">
+              <path id="area" fill="#d7f4f1" />
+              <path id="trace" stroke="#009e9c" stroke-width="2" fill="none" />
+            </svg>
+          </div>
+        </div>
+      </aside>
+      <footer>
+        <div class="player">
+          <button id="play"></button><button id="reset" data-icon="reset" title="重置全部"></button
+          ><button id="speed" title="切换倍速">1×</button>
+        </div>
+        <nav id="nav"></nav>
+      </footer>
+    </main>
+    <dialog>
+      <div class="row">
+        <h2>操作指南</h2>
+        <div class="grow"></div>
+        <button id="close" data-icon="close" title="关闭"></button>
+      </div>
+      <h3>两种操作方式</h3>
+      <p>
+        点击「自动演示」连续播放 15
+        步。右侧主按钮只执行当前动作。暂停后，可用底部按钮继续自动演示，或用右侧按钮接管当前步骤。底部章节会载入预设工况并清零累计量。
+      </p>
+      <h3>现场观察</h3>
+      <p>
+        拖动旋转，滚轮或双指缩放，右键拖动平移。点「膜芯」观察截留颗粒和反向水流。「全景」返回车间。M01
+        为操作单元，后排 M02 用作对照。
+      </p>
+      <h3>工艺与故障</h3>
+      <p>
+        蓝色为原水，青色为产水，黄色为回流，橙色为反洗或排水，紫色为化学清洗。手动过滤会持续运行，可调整频率和补水，或切换到反洗。故障演练为独立场景，触发后按提示恢复。
+      </p>
+      <p class="notice">
+        极膜环境科技 · 水务精灵<br />参考 JMtech-SICZ-X200，单支膜面积 22.7 m²，单组 8
+        支。剖面和管路为示意。模拟值与播放时间不代表真实工况，未连接现场设备。请勿用作吊装、加药、运行或安全操作依据。
+      </p>
+    </dialog>
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>

@@ -3,13 +3,14 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "SmarTer 碳化硅平板膜三维交互实训",
+  "description": "SmarTer 碳化硅平板膜与柱式膜三维交互实训",
   "engines": { "node": ">=22" },
   "scripts": {
     "dev": "node tools/serve.mjs",
+    "dev:column": "npm --prefix column-x200 run dev",
     "test": "node --test",
-    "check": "node --check web/src/app.js && node --check web/src/scene.js && node --check web/src/sim.js && node --check tools/serve.mjs && node --check tools/build.mjs && node --test",
-    "build": "node tools/build.mjs",
+    "check": "node --check web/src/app.js && node --check web/src/scene.js && node --check web/src/sim.js && node --check tools/serve.mjs && node --check tools/build.mjs && node --test tests/*.test.mjs && npm --prefix column-x200 run check",
+    "build": "node tools/build.mjs && npm --prefix column-x200 run build",
     "export:scene": "blender --background blender/SiC_Membrane_Hall.blend --disable-autoexec --python-exit-code 1 --python tools/export_blender.py"
   }
 }

@@ -246,3 +246,94 @@ export function plan({
     insufficient: (source * yieldPct) / 100 + 1e-8 < required,
   }
 }
+
+// Litres per wash, followed by make-up litres per wash, from the supplied table.
+export const washProfiles = [
+  ['手工高压普洗', 100, 150, 10, 15, '社区门店、小型汽修厂'],
+  ['手工精细洗车', 150, 200, 15, 20, '汽车美容、高端精洗店'],
+  ['龙门往复式自动洗车', 120, 180, 12, 18, '连锁品牌、加油站配套洗车'],
+  ['隧道式连续自动洗车', 150, 200, 15, 20, '大型商圈、车流密集的核心站点'],
+  ['无人自助洗车', 80, 120, 8, 12, '社区、园区 24 小时自助点'],
+  ['重型货车 / 工程车', 200, 300, 30, 50, '物流园、港口、矿区、厂区入口'],
+]
+export const washDefaults = {
+  bays: 4,
+  flow: 200,
+  minutes: 20,
+  openingHours: 10,
+  count: 90,
+  makeupPct: 10,
+  capacity: 5,
+  hours: 4,
+  collect: 95,
+  yieldPct: 90,
+  days: 0,
+}
+export function washPlan(values, profile = -1, point = 0.5) {
+  const { bays, flow, minutes, openingHours, count, makeupPct, days } = values
+  if (
+    !Number.isInteger(bays) ||
+    bays <= 0 ||
+    !Number.isFinite(minutes) ||
+    minutes <= 0 ||
+    !(openingHours > 0 && openingHours <= 24) ||
+    !Number.isFinite(openingHours) ||
+    !Number.isInteger(days) ||
+    days < 0 ||
+    days > 366
+  )
+    throw Error('工位数、洗车时长及营业时长应大于零，年营业天数最多为 366 天。')
+  if (
+    !Number.isInteger(profile) ||
+    profile < -1 ||
+    profile >= washProfiles.length ||
+    ![0, 0.5, 1].includes(point)
+  )
+    throw Error('请选择有效的用水依据。')
+  let litres, fresh
+  if (profile === -1) {
+    if (
+      !Number.isFinite(flow) ||
+      flow <= 0 ||
+      !Number.isFinite(makeupPct) ||
+      makeupPct < 0 ||
+      makeupPct >= 100
+    )
+      throw Error(
+        '工位流量应大于 0，目标补水比例应在 0% 至 100% 之间且小于 100%。',
+      )
+    litres = (flow * minutes) / 60
+    fresh = (litres * makeupPct) / 100
+  } else {
+    const [, lo, hi, lowFresh, highFresh] = washProfiles[profile]
+    litres = lo + (hi - lo) * point
+    fresh = lowFresh + (highFresh - lowFresh) * point
+  }
+  const slots = bays * Math.floor((openingHours * 60 + 1e-8) / minutes)
+  const peak = (bays * litres * 60) / (1000 * minutes)
+  const offered = plan({ ...values, litres, fresh })
+  const actual = Math.min(count, slots)
+  const result =
+    actual === count
+      ? offered
+      : plan({ ...values, count: actual, litres, fresh })
+  return {
+    ...result,
+    litres,
+    fresh,
+    peak,
+    slots,
+    actual,
+    requested: count,
+    unserved: count - actual,
+    fullLoad: peak * openingHours,
+    utilization: ((actual * minutes) / (60 * openingHours * bays)) * 100,
+    annual: days
+      ? {
+          demand: result.demand * days,
+          net: result.net * days,
+          makeup: result.makeup * days,
+        }
+      : null,
+  }
+}

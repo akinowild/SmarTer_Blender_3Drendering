@@ -9,6 +9,9 @@ import {
   preset,
   integrate,
   plan,
+  washPlan,
+  washDefaults,
+  washProfiles,
   move,
   sample,
   status,
@@ -246,4 +249,66 @@ test('自动演示的预处理段保持供水，关闭进水阀后停流', () =>
     }
     integrate(d, q, 7 * 120)
   }
+})
+
+test('四工位小时流量与每日 80、90、100 辆的水量平衡', () => {
+  for (const n of [80, 90, 100]) {
+    const r = washPlan({ ...washDefaults, count: n })
+    match(r.peak, 0.8)
+    match(r.fullLoad, 8)
+    match(r.litres, 200 / 3)
+    match(r.slots, 120)
+    match(r.demand, n / 15)
+    match(r.net, (n / 15) * 0.855)
+    match(r.makeup + r.net, r.demand)
+    match(r.saving, 85.5)
+  }
+})
+test('工位上限取每工位整车数，未接待车次不计费，年度按实接待累计', () => {
+  const r = washPlan({ ...washDefaults, count: 150, days: 300 })
+  assert.equal(r.actual, 120)
+  assert.equal(r.unserved, 30)
+  match(r.annual.demand, 2400)
+  match(r.annual.net + r.annual.makeup, 2400)
+  assert.equal(washPlan({ ...washDefaults, minutes: 33 }).slots, 72)
+  assert.equal(washPlan(washDefaults).annual, null)
+  assert.equal(washPlan({ ...washDefaults, count: 0 }).makeup, 0)
+  assert.equal(washPlan({ ...washDefaults, hours: 0 }).net, 0)
+})
+test('附件六种方式上下限和中值独立于工位小时流量', () => {
+  const expected = [
+    [100, 150, 10, 15],
+    [150, 200, 15, 20],
+    [120, 180, 12, 18],
+    [150, 200, 15, 20],
+    [80, 120, 8, 12],
+    [200, 300, 30, 50],
+  ]
+  assert.deepEqual(
+    washProfiles.map((p) => p.slice(1, 5)),
+    expected,
+  )
+  for (const [index, [lo, hi, a, b]] of expected.entries())
+    for (const point of [0, 0.5, 1]) {
+      const r = washPlan({ ...washDefaults, flow: 555 }, index, point)
+      match(r.litres, lo + (hi - lo) * point)
+      match(r.fresh, a + (b - a) * point)
+      match(r.demand, r.makeup + r.net)
+    }
+})
+test('测算参数越界时拒绝计算', () => {
+  for (const patch of [
+    { flow: 0 },
+    { minutes: 0 },
+    { bays: 1.5 },
+    { openingHours: 25 },
+    { days: -2 },
+    { days: 367 },
+    { makeupPct: 100 },
+    { count: 2.1 },
+  ]) {
+    assert.throws(() => washPlan({ ...washDefaults, ...patch }))
+  }
+  assert.throws(() => washPlan(washDefaults, 6))
+  assert.throws(() => washPlan(washDefaults, 0, 2))
 })

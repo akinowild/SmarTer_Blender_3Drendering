@@ -4,7 +4,7 @@ const $ = (s) => document.querySelector(s),
   V = (...p) => new T.Vector3(...p)
 export function visual({ views, lines, anchors }, choose) {
   const canvas = $('#fx'),
-    ctx = canvas.getContext('2d'),
+    ctx = canvas.getContext('2d', { willReadFrequently: true }),
     gl = $('#gl'),
     camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 130)
   camera.up.set(0, 0, 1)
@@ -17,18 +17,27 @@ export function visual({ views, lines, anchors }, choose) {
     el = 0.62,
     renderer,
     scene,
+    software = false,
     dirty = true,
     pending = false
   const spots = valves.map(([key, name, id]) => {
     const btn = document.createElement('button')
     btn.title = name
-    btn.onclick = () => choose(key)
+    btn.onclick = () => {
+      focus(false)
+      controls(true)
+      choose(key)
+    }
     $('#spots').append(btn)
     return btn
   })
   function resize() {
     const rect = canvas.getBoundingClientRect(),
-      dpr = Math.min(devicePixelRatio, 2)
+      dpr = Math.min(
+        devicePixelRatio,
+        1.6,
+        Math.sqrt(3400000 / Math.max(1, rect.width * rect.height)),
+      )
     if (!rect.width || !rect.height) return
     if (w !== rect.width || h !== rect.height) {
       w = rect.width
@@ -41,17 +50,36 @@ export function visual({ views, lines, anchors }, choose) {
   }
   new ResizeObserver(resize).observe(canvas)
   resize()
+  const bounds = $('#frameBounds')
+  new ResizeObserver(() => {
+    dirty = true
+  }).observe(bounds)
+  let crop
   function frame() {
-    const orbit = view === 'orbit',
-      [p, d, size, width, height] = views[orbit ? 'all' : view],
-      scale =
-        Math.max(size, (((size * height) / width) * w) / h) /
-        2 /
-        (orbit ? zoom : 1)
-    camera.left = -scale
-    camera.right = scale
-    camera.top = (scale * h) / w
-    camera.bottom = -camera.top
+    const orbit = view === 'orbit' && !!scene
+    const [p, d, size, width, height] = views[view === 'orbit' ? 'all' : view]
+    const box = bounds.getBoundingClientRect()
+    // The transparent margins in the panorama can extend behind the controls.
+    const ratio = Math.min(
+      box.width / width,
+      (box.height / height) * (view === 'all' || view === 'orbit' ? 1.24 : 1),
+    )
+    const iw = Math.max(1, width * ratio),
+      ih = (iw * height) / width
+    const x = box.left + (box.width - iw) / 2,
+      y = box.top + (box.height - ih) / 2
+    crop = orbit ? null : { x, y, iw, ih }
+    Object.assign($('#render').style, {
+      width: iw + 'px',
+      height: ih + 'px',
+      top: y + 'px',
+      left: x + 'px',
+    })
+    const units = size / iw / (orbit ? zoom : 1)
+    camera.left = -(x + iw / 2) * units
+    camera.right = camera.left + w * units
+    camera.top = (y + ih / 2) * units
+    camera.bottom = camera.top - h * units
     camera.position
       .copy(V(...p))
       .add(
@@ -67,7 +95,18 @@ export function visual({ views, lines, anchors }, choose) {
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     if (orbit && scene) {
-      renderer.setSize(w, h, false)
+      const physicalScale = Math.min(
+        devicePixelRatio,
+        1.35,
+        Math.sqrt((software ? 720000 : 2200000) / (w * h)),
+      )
+      if (
+        gl.width !== Math.floor(w * physicalScale) ||
+        gl.height !== Math.floor(h * physicalScale)
+      ) {
+        renderer.setPixelRatio(physicalScale)
+        renderer.setSize(w, h, false)
+      }
       renderer.render(scene, camera)
     }
     dirty = false
@@ -77,12 +116,16 @@ export function visual({ views, lines, anchors }, choose) {
     pending = true
     $('#hint').textContent = '加载三维模型…'
     try {
-      renderer = new T.WebGLRenderer({
-        canvas: gl,
-        antialias: true,
-        alpha: true,
-      })
-      renderer.setPixelRatio(Math.min(1.45, devicePixelRatio))
+      const context = gl.getContext('webgl2', { alpha: true, antialias: false })
+      if (!context) throw Error('WebGL 2')
+      const debug = context.getExtension('WEBGL_debug_renderer_info')
+      software =
+        !!debug &&
+        /SwiftShader|llvmpipe|Software/i.test(
+          context.getParameter(debug.UNMASKED_RENDERER_WEBGL),
+        )
+      renderer = new T.WebGLRenderer({ canvas: gl, context, alpha: true })
+
       renderer.outputColorSpace = T.SRGBColorSpace
       const world = new T.Scene()
       const lamp = new T.HemisphereLight(0xe8f4ff, 0xa6b8cb, 1.85)
@@ -196,11 +239,15 @@ export function visual({ views, lines, anchors }, choose) {
     view = k
     dirty = true
     const orbit = k === 'orbit'
+    document.body.classList.toggle('rotating', orbit)
     for (const b of document.querySelectorAll('[data-view]'))
       b.classList.toggle('on', b.dataset.view === view)
     $('#render').hidden = orbit && !!scene
     gl.hidden = !$('#render').hidden
     $('#hint').textContent = ''
+    if (orbit && !scene) {
+      $('#render').src = window.washImage?.('all') ?? 'assets/views/all.webp'
+    }
     if (!orbit)
       $('#render').src = window.washImage?.(k) ?? 'assets/views/' + k + '.webp'
     else if (!scene) load()
@@ -212,9 +259,48 @@ export function visual({ views, lines, anchors }, choose) {
     tags = !tags
     $('#tags').classList.toggle('on', tags)
   }
-  $('#expand').onclick = () => $('.scene').classList.toggle('big')
+  function focus(on) {
+    document.body.classList.toggle('focus', on)
+    $('#expand span').textContent = on ? '显示面板' : '纯净视图'
+    $('#expand').title = on ? '显示面板' : '隐藏面板'
+    $('#expand').setAttribute('aria-label', $('#expand').title)
+    dirty = true
+  }
+  const small = matchMedia('(max-width: 1010px), (max-height: 560px)')
+  function controls(on) {
+    document.body.classList.toggle('collapsed', !on)
+    $('#showPanel').setAttribute('aria-expanded', String(on))
+    dirty = true
+  }
+  controls(!small.matches)
+  small.addEventListener('change', () => controls(!small.matches))
+  $('#showPanel').onclick = () => controls(true)
+  $('#hidePanel').onclick = () => controls(false)
+  $('#expand').onclick = () => focus(!document.body.classList.contains('focus'))
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') $('.scene').classList.remove('big')
+    if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
+      focus(false)
+      if (small.matches) controls(false)
+    }
+  })
+  $('#fullscreen').onclick = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen()
+      else await document.documentElement.requestFullscreen()
+    } catch {
+      focus(true)
+      const message = $('#toast')
+      message.textContent = '当前浏览器限制全屏，已切换至纯净视图'
+      message.hidden = false
+      setTimeout(() => {
+        message.hidden = true
+      }, 3000)
+    }
+  }
+  document.addEventListener('fullscreenchange', () => {
+    const title = document.fullscreenElement ? '退出全屏' : '全屏展示'
+    $('#fullscreen').title = title
+    $('#fullscreen').setAttribute('aria-label', title)
   })
   function xy(p) {
     const a = V(...p).project(camera)
@@ -360,6 +446,12 @@ export function visual({ views, lines, anchors }, choose) {
     ctx.clearRect(0, 0, w, h)
     ctx.lineJoin = ctx.lineCap = 'round'
     if (view === 'orbit' && !scene) return
+    ctx.save()
+    if (crop) {
+      ctx.beginPath()
+      ctx.rect(crop.x, crop.y, crop.iw, crop.ih)
+      ctx.clip()
+    }
     if (view !== 'bay' && view !== 'film')
       pretreatment(t, !stale && q.feed > 0, step)
     if (view !== 'bay') {
@@ -477,7 +569,11 @@ export function visual({ views, lines, anchors }, choose) {
           for (const i of [-1, 1])
             for (let j = 0; j < 6; j++) {
               const z = 3.6 + j * 0.57
-              for (let k = 0; k < 10; k++) {
+              for (
+                let k = 0;
+                k < (view === 'orbit' && software ? 4 : 10);
+                k++
+              ) {
                 const a =
                     (t * (1.2 + q.spray * 0.19) + k * 0.121 + j * 0.442) % 1,
                   b = a + 0.13
@@ -504,6 +600,16 @@ export function visual({ views, lines, anchors }, choose) {
       const [x, y] = xy(anchors[key]),
         button = spots[i],
         sel = key === selected
+      if (
+        crop &&
+        (x < crop.x ||
+          x > crop.x + crop.iw ||
+          y < crop.y ||
+          y > crop.y + crop.ih)
+      ) {
+        button.hidden = true
+        return
+      }
       ctx.save()
       ctx.translate(x, y)
       ctx.rotate(((100 - v[key]) * Math.PI) / 200)
@@ -534,6 +640,7 @@ export function visual({ views, lines, anchors }, choose) {
         Math.max(12, Math.min(h - 12, y + (i % 2 ? -18 : 17))) + 'px'
       button.className = sel ? 'on' : v[key] ? 'active' : ''
     })
+    ctx.restore()
   }
   return { select, paint }
 }

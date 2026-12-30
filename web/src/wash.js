@@ -10,8 +10,17 @@ import {
   status,
   integrate,
   sample,
-  plan,
+  washPlan,
+  washDefaults,
+  washProfiles,
 } from './process.js'
+const metricIcons = [
+  'M3 7h12m-3-3 3 3-3 3M3 12h6M3 17h9m-3-3 3 3-3 3M18 10q-4 5-4 7a4 4 0 0 0 8 0q0-2-4-7Z',
+  'M4 19a10 10 0 1 1 16 0ZM12 14l5-6M5 13h2m-1-5 2 2m4-5v2m7 6h-2M11 14a1 1 0 1 0 2 0 1 1 0 1 0-2 0Z',
+  'M12 2Q4 11 4 14a8 8 0 1 0 16 0Q20 11 12 2ZM8 14q0 3 3 4m3-5h.2M10 11h.2m4 6h.2',
+  'M4 6c0-4 16-4 16 0S4 10 4 6Zm0 0v12c0 4 16 4 16 0V6M4 13c0 4 16 4 16 0',
+  'M3 11l2-6h14l2 6v7H3Zm0 0h18M6 14h2m8 0h2M5 18v2m14-2v2',
+]
 const $ = (q) => document.querySelector(q),
   all = (q) => Array.from(document.querySelectorAll(q))
 const get = async (p) => {
@@ -277,12 +286,11 @@ async function start() {
           ? '暂停更新，保留最后有效读数'
           : '采集于 ' + new Date(d.timestamp).toLocaleString())
       : step < 0
-        ? '点击阀门名称调整开度，或选择工况。' +
-          (d.mode === 'drain'
-            ? '污泥经叠螺脱水。'
-            : d.mode === 'stop'
-              ? '模拟水泵与阀组均已停机。'
-              : script[desc][3])
+        ? d.mode === 'drain'
+          ? '污泥经叠螺脱水。'
+          : d.mode === 'stop'
+            ? '模拟水泵与阀组均已停机。'
+            : script[desc][3]
         : script[step][3]
     $('#source').className = live ? (stale ? 'bad' : 'live') : ''
     $('#source span').textContent = live
@@ -350,7 +358,18 @@ async function start() {
       ['今日净产水', fmt(d.total, 2), 'm³'],
       ['今日洗车', d.cars, '辆'],
     ]
-      .map(([a, b, c]) => '<div>' + a + '<br><b>' + b + '</b>' + c + '</div>')
+      .map(
+        ([a, b, c], i) =>
+          '<div><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="' +
+          metricIcons[i] +
+          '"/></svg><span>' +
+          a +
+          '<br><b>' +
+          b +
+          '</b> ' +
+          c +
+          '</span></div>',
+      )
       .join('')
     $('#other').innerHTML = [
       '紫外灯　' + (d.uv ? '开启' : '关闭'),
@@ -369,7 +388,7 @@ async function start() {
     ui = 0
   function loop(now) {
     const dt = Math.min(0.16, (now - then) / 1000)
-    if (dt < 0.032) {
+    if (dt < (document.body.classList.contains('rotating') ? 0.045 : 0.032)) {
       requestAnimationFrame(loop)
       return
     }
@@ -562,97 +581,266 @@ start().catch((e) => {
 })
 
 function setupCalculator(current) {
-  const rows = [
-    ['count', '计划洗车', '辆/日', 1e5, 80],
-    ['litres', '单车总用水', 'L/辆', 1e4, 240],
-    ['fresh', '单车目标补水', 'L/辆', 1e4, 40],
-    ['capacity', '设计进水能力', 'm³/h', 1e4, 5],
-    ['hours', '日有效运行', 'h', 24, 4],
-    ['collect', '废水收集率', '%', 100, 95],
-    ['yieldPct', '净产水率', '%', 100, 90],
+  const operation = [
+    ['bays', '洗车工位', '个', 1000],
+    ['minutes', '单车耗时', '分钟', 1440],
+    ['openingHours', '每日营业', 'h', 24],
+    ['count', '计划洗车', '辆/日', 1e5],
+    ['days', '年营业天数', '天', 366],
   ]
-  $('#params').innerHTML = inputList(rows, 'p')
-  const reset = () => {
-    for (const [k, , , , v] of rows) $('#p' + k).value = v
+  const rates = [
+    ['flow', '单工位流量', 'L/h', 1e6],
+    ['makeupPct', '目标补水比例', '%', 100],
+  ]
+  const plant = [
+    ['capacity', '设计进水能力', 'm³/h', 1e4],
+    ['hours', '每日处理时长', 'h', 24],
+    ['collect', '废水收集率', '%', 100],
+    ['yieldPct', '净产水率', '%', 100],
+  ]
+  const rows = [...operation, ...rates, ...plant]
+  const basis = $('#basis'),
+    point = $('#point'),
+    result = $('#result')
+  $('#params').innerHTML = inputList(operation, 'p')
+  $('#rates').innerHTML = inputList(rates, 'p')
+  $('#plantParams').innerHTML = inputList(plant, 'p')
+  $('#pdays').required = false
+  $('#pdays').placeholder = '选填'
+  for (const k of ['days', 'bays']) $('#p' + k).step = '1'
+  for (const k of [
+    'bays',
+    'openingHours',
+    'minutes',
+    'flow',
+    'capacity',
+    'yieldPct',
+  ])
+    $('#p' + k).min = '0.0001'
+  $('#pbays').min = 1
+  washProfiles.forEach(([name], i) => basis.add(new Option(name, String(i))))
+  $('#profiles').innerHTML = washProfiles
+    .map(
+      ([name, lo, hi, a, b, where], i) =>
+        '<tr><td><button data-profile="' +
+        i +
+        '">' +
+        name +
+        '</button></td><td>' +
+        lo +
+        '–' +
+        hi +
+        '</td><td>' +
+        a +
+        '–' +
+        b +
+        '</td><td>' +
+        where +
+        '</td></tr>',
+    )
+    .join('')
+  for (const b of all('[data-profile]'))
+    b.onclick = () => {
+      basis.value = b.dataset.profile
+      point.value = '0.5'
+      update()
+      $('#calculator').scrollTop = 0
+    }
+  function reset() {
+    basis.value = '-1'
+    point.value = '0.5'
+    for (const [k] of rows)
+      $('#p' + k).value = k === 'days' ? '' : washDefaults[k]
     update()
   }
   function update() {
+    const mode = Number(basis.value),
+      custom = mode === -1
+    $('#rates').hidden = !custom
+    for (const [k] of rates) $('#p' + k).disabled = !custom
+    point.hidden = custom
+    $('#profileNote').textContent = custom
+      ? '按工位流量 × 单车耗时计算。目标补水比例参考表中前五类洗车方式，实际补水还取决于回收效率。'
+      : washProfiles[mode][5] +
+        '。直排 ' +
+        washProfiles[mode][1] +
+        '–' +
+        washProfiles[mode][2] +
+        ' L/辆，回用后补水 ' +
+        washProfiles[mode][3] +
+        '–' +
+        washProfiles[mode][4] +
+        ' L/辆。'
     try {
       if (!$('#plan').checkValidity())
-        throw Error('请填写有效参数，运行时间不能超过 24 小时。')
-      const values = Object.fromEntries(
-        rows.map(([k]) => [k, $('#p' + k).valueAsNumber]),
+        throw Error(
+          '请检查营业与设备参数。工位数、车次及天数需为整数，时长不超过 24 小时。',
+        )
+      const params = Object.fromEntries(
+        rows.map(([k]) => [
+          k,
+          k === 'days' && !$('#pdays').value ? 0 : $('#p' + k).valueAsNumber,
+        ]),
       )
-      const r = plan(values),
-        data = current()
+      const calc = (count) =>
+        washPlan({ ...params, count }, mode, Number(point.value))
+      const r = calc(params.count)
       const summary = [
-        ['预计日净产水', fmt(r.net, 2), 'm³'],
-        ['需补新水', fmt(r.makeup, 2), 'm³'],
-        ['新水节约率', fmt(r.saving, 1), '%'],
-        ['按目标可供', r.served, '辆'],
-        ['设备车次上限', r.cars, '辆'],
-        ['所需运行时间', fmt(r.need, 2), 'h'],
+        ['日总用水', fmt(r.demand, 2), 'm³'],
+        ['日净产水', fmt(r.net, 2), 'm³'],
+        ['日补新水', fmt(r.makeup, 2), 'm³'],
+        ['单车用水', fmt(r.litres, 2), 'L'],
+        ['工位上限', r.slots, '辆/日'],
+        ['新水节约率', fmt(r.saving), '%'],
       ]
-      $('#result').innerHTML =
-        '<div class="grid">' +
+      const scenarios = [...new Set([80, 90, 100, params.count])]
+        .sort((a, b) => a - b)
+        .map(calc)
+      const indices = [
+        '计划 / 辆',
+        '可洗 / 辆',
+        '用水 m³',
+        '产水 m³',
+        '补水 m³',
+      ]
+      const toRow = (x) => [
+        x.requested,
+        x.actual,
+        fmt(x.demand, 2),
+        fmt(x.net, 2),
+        fmt(x.makeup, 2),
+      ]
+      const annual = r.annual
+        ? ['年度总用水', '年度净产水', '年度补新水'].map((name, i) => [
+            name,
+            fmt([r.annual.demand, r.annual.net, r.annual.makeup][i], 2),
+            'm³',
+          ])
+        : []
+      result.innerHTML =
+        '<h3>每日水量平衡 · ' +
+        r.actual +
+        ' 辆</h3><div class="grid">' +
         summary
           .map(
-            ([k, v, u]) =>
+            ([label, value, unit]) =>
               '<div><small>' +
-              k +
+              label +
               '</small><br><b>' +
-              v +
+              value +
               '</b> ' +
-              u +
+              unit +
               '</div>',
           )
           .join('') +
-        '</div><p>日总用水 ' +
-        fmt(r.demand, 2) +
+        '</div>' +
+        (r.unserved
+          ? '<p class="caution">计划超出接待上限 ' +
+            r.unserved +
+            ' 辆，以下均按当日可完成车次计算。</p>'
+          : '') +
+        '<p>工位利用率 ' +
+        fmt(r.utilization) +
+        '% · 满负荷 ' +
+        fmt(r.peak, 2) +
+        ' m³/h · 全天满负荷用水 ' +
+        fmt(r.fullLoad, 2) +
+        ' m³</p>' +
+        '<div class="tableWrap"><table><thead><tr>' +
+        indices.map((x) => '<th>' + x + '</th>').join('') +
+        '</tr></thead><tbody>' +
+        scenarios
+          .map(
+            (x) =>
+              '<tr class="' +
+              (x.requested === params.count ? 'current' : '') +
+              '">' +
+              toRow(x)
+                .map((z) => '<td>' + z + '</td>')
+                .join('') +
+              '</tr>',
+          )
+          .join('') +
+        '</tbody></table></div>' +
+        '<p>目标补水 ' +
+        fmt(r.fresh, 2) +
+        ' L/辆，预计实际补水 ' +
+        (r.actual ? fmt((r.makeup * 1000) / r.actual, 2) : '—') +
+        ' L/辆。' +
+        (r.shortage > 1e-6
+          ? '回用缺口 ' +
+            fmt(r.shortage, 2) +
+            ' m³ 已计入新水。' +
+            (r.insufficient ? '可回收水量不足。' : '可增加处理时长。')
+          : '可满足回用目标。') +
+        '</p>' +
+        (annual.length
+          ? '<p>' +
+            params.days +
+            ' 天合计 · ' +
+            annual.map(([label, v]) => label + ' ' + v + ' m³').join('，') +
+            '</p>'
+          : '') +
+        '<details><summary>回用能力与今日产水对照</summary><p>可收集 ' +
+        fmt(r.source, 2) +
         ' m³，回用目标 ' +
         fmt(r.required, 2) +
-        ' m³，可收集 ' +
-        fmt(r.source, 2) +
-        ' m³。设备净产水上限 ' +
+        ' m³，设备净产水上限 ' +
         fmt(r.limit, 2) +
-        ' m³/日。</p><p>' +
-        (r.shortage > 0.00001
-          ? '尚缺 ' +
-            fmt(r.shortage, 2) +
-            ' m³，已计入新水。' +
-            (r.insufficient
-              ? '可回收水源不足，单靠延长运行时间无法补足。'
-              : '可增加有效运行时间。')
-          : '预计可满足回用目标。') +
-        '</p><p>按今日净产水 ' +
-        fmt(data.total, 2) +
-        ' m³ 折算，可覆盖 ' +
-        Math.floor(
-          (data.total * 1000 + 1e-7) / (values.litres - values.fresh),
-        ) +
-        ' 辆的回用份额。</p>'
+        ' m³/日。水源充足时需运行 ' +
+        fmt(r.need, 2) +
+        ' h。按当前方案可完整覆盖 ' +
+        r.served +
+        ' 辆的回用需求。今日净产水 ' +
+        fmt(current().total, 2) +
+        ' m³ 可折算 ' +
+        Math.floor((current().total * 1000 + 1e-7) / (r.litres - r.fresh)) +
+        ' 辆的回用份额。</p></details>'
       $('#csv').disabled = false
+      const csv = [
+        ['指标', '数值', '单位'],
+        [
+          '用水依据',
+          basis.selectedOptions[0].text,
+          custom ? '' : point.selectedOptions[0].text,
+        ],
+        ...rows
+          .filter(
+            ([k]) => !$('#p' + k).disabled && (k !== 'days' || params.days),
+          )
+          .map(([k, label, unit]) => [label, params[k], unit]),
+        ...summary,
+        ['实际接待', r.actual, '辆'],
+        ['工位利用率', fmt(r.utilization), '%'],
+        ['满负荷流量', fmt(r.peak, 2), 'm³/h'],
+        ['目标补水', fmt(r.fresh, 2), 'L/辆'],
+        ['回用目标', fmt(r.required, 2), 'm³'],
+        ['回用缺口', fmt(r.shortage, 2), 'm³'],
+        ['设备净产水上限', fmt(r.limit, 2), 'm³/日'],
+        ...annual,
+        [],
+        indices,
+        ...scenarios.map(toRow),
+        [],
+        [
+          '参考方式',
+          '直排下限 L/辆',
+          '直排上限 L/辆',
+          '补水下限 L/辆',
+          '补水上限 L/辆',
+          '典型场景',
+        ],
+        ...washProfiles,
+      ]
       $('#csv').onclick = () =>
         download(
-          new Blob(
-            [
-              '\uFEFF指标,数值,单位\r\n' +
-                [
-                  ...rows.map(([k, n, u]) => [n, values[k], u]),
-                  ...summary,
-                  ['日总用水', fmt(r.demand, 2), 'm³'],
-                  ['回用目标', fmt(r.required, 2), 'm³'],
-                  ['回用缺口', fmt(r.shortage, 2), 'm³'],
-                ]
-                  .map((r) => r.join(','))
-                  .join('\r\n'),
-            ],
-            { type: 'text/csv;charset=utf-8' },
-          ),
-          '每日用水测算.csv',
+          new Blob(['\uFEFF' + csv.map((row) => row.join(',')).join('\r\n')], {
+            type: 'text/csv;charset=utf-8',
+          }),
+          '洗车用水测算.csv',
         )
     } catch (e) {
-      $('#result').textContent = e.message
+      result.textContent = e.message
       $('#csv').disabled = true
     }
   }

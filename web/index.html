@@ -21,20 +21,35 @@
           <path fill="#084fbe" d="M6 32c13 3 18-8 28-2-5 10-21 11-28 2Z" /></svg
         >SmarTer
       </div>
-      <nav>
-        <b>洗车废水回用</b><button id="calc">用水测算</button
-        ><a href="training.html">膜塔安装实训 ↗</a>
-      </nav>
+      <h1>洗车废水回用系统</h1>
       <div class="spacer"></div>
-      <button id="source"><i></i><span>模拟数据</span> ﹀</button
-      ><button id="edit" class="primary">修改数据</button>
+      <button id="source"><i></i><span>模拟数据</span>⌄</button>
+      <time id="time"></time>
+      <nav>
+        <a href="training.html">膜塔安装实训 ↗</a>
+        <button id="edit">
+          <svg aria-hidden="true" class="ico" viewBox="0 0 24 24">
+            <path d="M13 5H4v15h15v-9M10 14l1-4 8-8 3 3-8 8-4 1Z" /></svg
+          >修改数据
+        </button>
+        <button id="calc" class="primary">
+          <svg aria-hidden="true" class="ico" viewBox="0 0 24 24">
+            <path
+              d="M5 2.5h14v19H5zM8 6h8v3H8zM9 13h.1m3 0h.1m3 0h.1M9 17h.1m3 0h.1m3 0h.1"
+            /></svg
+          >用水测算
+        </button>
+        <button id="fullscreen" aria-label="全屏展示" title="全屏展示">
+          <svg aria-hidden="true" class="ico" viewBox="0 0 24 24">
+            <path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" />
+          </svg>
+        </button>
+      </nav>
     </header>
     <main>
       <section id="main">
         <div class="scene">
-          <div class="scenehead">
-            <h1>平板膜回用系统</h1>
-            <div class="spacer"></div>
+          <div class="scenehead glass">
             <div id="views">
               <button data-view="all" class="on">站区全景</button
               ><button data-view="bay">洗车间</button
@@ -44,6 +59,8 @@
             </div>
           </div>
           <div id="stage">
+            <div id="floor"></div>
+            <div id="frameBounds" aria-hidden="true"></div>
             <img
               id="render"
               src="assets/views/all.webp"
@@ -53,14 +70,21 @@
             <small id="hint"></small>
           </div>
           <div class="legend">
-            <span>收集</span><span>产水</span><span>回用</span><span>反洗</span
-            ><span>化洗</span>
+            <div class="lines glass">
+              <span>收集</span><span>产水</span><span>回用</span
+              ><span>反洗</span><span>化洗</span>
+            </div>
             <div class="spacer"></div>
-            <button id="tags">阀位标注</button
-            ><button id="expand" title="放大画面">⛶</button>
+            <button class="glass" id="tags">
+              <svg aria-hidden="true" class="ico" viewBox="0 0 24 24">
+                <path
+                  d="M12 21s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12Zm0-9a3 3 0 1 1 0-6 3 3 0 1 1 0 6Z"
+                /></svg
+              >阀位标注
+            </button>
           </div>
         </div>
-        <div class="flow">
+        <div class="flow glass">
           <div class="line">
             <button class="primary" id="play">▶　流程演示</button>
             <div id="steps"></div>
@@ -68,14 +92,28 @@
           <p id="info"></p>
           <progress id="bar" max="1" value="0"></progress>
         </div>
-        <div id="stats"></div>
+        <div id="stats" class="glass" aria-label="实时数据"></div>
       </section>
-      <aside>
+      <button id="showPanel" class="glass" aria-controls="controls">
+        <svg aria-hidden="true" class="ico" viewBox="0 0 24 24">
+          <path d="M3 7h8m4 0h6M3 17h3m4 0h11M11 5h4v4h-4ZM6 15h4v4H6Z" /></svg
+        >运行控制
+      </button>
+      <button id="expand" class="glass" title="隐藏面板" aria-label="隐藏面板">
+        <svg aria-hidden="true" class="ico" viewBox="0 0 24 24">
+          <path d="M3 4h18v16H3zM16 4v16M3 15h13" /></svg
+        ><span>纯净视图</span>
+      </button>
+      <aside id="controls" class="glass">
         <div class="line">
           <h2>运行控制</h2>
           <span id="mode"></span>
           <div class="spacer"></div>
-          <small id="time"></small>
+          <button id="hidePanel" title="收起控制" aria-label="收起控制">
+            <svg aria-hidden="true" class="ico" viewBox="0 0 24 24">
+              <path d="m6 6 6 6-6 6m6-12 6 6-6 6" />
+            </svg>
+          </button>
         </div>
         <div id="presets"></div>
         <div id="warning" role="status"></div>
@@ -102,7 +140,7 @@
         </div>
         <div id="levels"></div>
         <div id="other"></div>
-        <button id="guide">查看回用工艺与案例参数　↗</button>
+        <button id="guide">回用工艺与案例资料　↗</button>
       </aside>
     </main>
     <dialog id="editor">
@@ -169,32 +207,72 @@
         <p class="error"></p>
       </form>
     </dialog>
-    <dialog id="calculator">
+
+    <dialog id="calculator" aria-labelledby="planTitle">
       <div class="line">
-        <h2>每日产水与洗车测算</h2>
+        <h2 id="planTitle">用水测算</h2>
         <div class="spacer"></div>
-        <button data-close>✕</button>
+        <button data-close aria-label="关闭测算">✕</button>
       </div>
-      <p>
-        按双工位合计，假设日初和日末储水量相同。案例设计处理量为 5
-        m³/h，全天间歇运行。有效时间、收集率和净产水率为演示假设。
+      <p class="caption">
+        按工位和车次核算每日用水、回用与新水补充量。测算独立于双工位三维演示。
       </p>
-      <form id="plan">
-        <div class="grid" id="params"></div>
-        <div class="line">
-          <button type="button" id="sync">采用今日车次</button
-          ><button type="button" id="resetPlan">案例中值</button>
-          <div class="spacer"></div>
-          <small>修改即重算</small>
+      <div id="columns">
+        <form id="plan">
+          <div class="line">
+            <h3>营业参数</h3>
+            <div class="spacer"></div>
+            <button type="button" id="sync">采用今日车次</button
+            ><button type="button" id="resetPlan">恢复默认</button>
+          </div>
+          <div class="grid" id="params"></div>
+          <h3>用水依据</h3>
+          <div class="line">
+            <select id="basis" aria-label="用水依据">
+              <option value="-1">按工位小时流量</option>
+            </select>
+            <select id="point" aria-label="参考区间取值" hidden>
+              <option value="0">下限</option>
+              <option value="0.5" selected>中值</option>
+              <option value="1">上限</option>
+            </select>
+          </div>
+          <div class="grid" id="rates"></div>
+          <p id="profileNote"></p>
+          <details id="equipment">
+            <summary>处理设备与回收效率</summary>
+            <div class="grid" id="plantParams"></div>
+          </details>
+        </form>
+        <section id="result" aria-live="polite"></section>
+      </div>
+      <details id="reference">
+        <summary>六种洗车方式的耗水量参考表</summary>
+        <p>
+          用水量及补水量单位均为
+          L/辆·次。点击洗车方式可套用对应区间，默认取中值。
+        </p>
+        <div class="tableWrap">
+          <table>
+            <thead>
+              <tr>
+                <th>洗车方式</th>
+                <th>直排新水</th>
+                <th>回用后补水</th>
+                <th>典型场景</th>
+              </tr>
+            </thead>
+            <tbody id="profiles"></tbody>
+          </table>
         </div>
-      </form>
-      <section id="result" aria-live="polite"></section>
+      </details>
       <details>
         <summary>计算方法与适用范围</summary>
         <p>
-          每车回用目标 = 单车总用水 − 目标新水。设备净产水上限 = 进水能力 ×
-          有效小时 × 净产水率。水源上限 = 日总用水 × 收集率 ×
-          净产水率。预计日净产水取设备上限、水源上限和回用需求中的最小值，已扣除反洗等损耗。新水量为总用水减日净产水。可支持车次按回用水份额向下取整，不代表洗车机的作业能力。
+          单车用水量按每工位流量乘单车占用小时计算。参考表模式直接采用每车用量和补水量，假设改造前后的总用水相同。工位上限按每个工位能完成的整车次数计算，未计排队和换车。超出上限的车次不计用水。
+        </p>
+        <p>
+          日净产水取目标回用量、收集水量乘净产水率、设备进水能力乘有效运行时间及净产水率三者的最小值。新水补足全部差额。洗车营业和膜设备运行时长分别设置，假定当日储水量平衡。年用量按相同工况重复计算。
         </p>
       </details>
       <div class="actions">
@@ -220,7 +298,8 @@
       <h3>深圳某新能源车厂 · 双工位案例</h3>
       <p>
         设计处理量 5 m³/h，每天约 70–90 辆工程及物流车辆。改造前单车新水用量
-        220–260 L，回用后补新水 35–45 L。测算默认取区间中值。
+        220–260 L，回用后补新水 35–45
+        L。此案例仅用于双工位演示，测算工具默认按四个洗车位独立计算。
       </p>
       <p>
         资料依据为《Car Wash Wastewater Recycling System》第 1 页。V1 至 V7

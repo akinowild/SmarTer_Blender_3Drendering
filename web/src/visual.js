@@ -2,7 +2,7 @@ import * as T from '../vendor/three/three.module.min.js'
 import { valves } from './process.js'
 const $ = (s) => document.querySelector(s),
   V = (...p) => new T.Vector3(...p)
-export function visual({ views, lines }, choose) {
+export function visual({ views, lines, anchors }, choose) {
   const canvas = $('#fx'),
     ctx = canvas.getContext('2d'),
     gl = $('#gl'),
@@ -14,7 +14,7 @@ export function visual({ views, lines }, choose) {
     h = 1,
     zoom = 1,
     az = 0.27,
-    el = 0.26,
+    el = 0.62,
     renderer,
     scene,
     dirty = true,
@@ -97,8 +97,11 @@ export function visual({ views, lines }, choose) {
         light.position.set(...p)
         world.add(light)
       }
-      for (const f of ['wash', 'hall']) {
-        const res = await fetch(window.washModel?.(f) ?? './assets/' + f + '.bin')
+      {
+        const f = 'wash'
+        const res = await fetch(
+          window.washModel?.(f) ?? './assets/' + f + '.bin',
+        )
         if (!res.ok) throw Error()
         const data = await new Response(
           res.body.pipeThrough(new DecompressionStream('gzip')),
@@ -113,7 +116,7 @@ export function visual({ views, lines }, choose) {
           const start = off
           off += 9 * n
           if (off % 2) off++
-          if (f === 'hall' && g !== 'tower') continue
+          if (g === 'scraper') continue
           const geo = new T.BufferGeometry()
           geo.setAttribute(
             'position',
@@ -142,20 +145,12 @@ export function visual({ views, lines }, choose) {
               specular: new T.Color().setScalar(0.06 + 0.18 * metal),
               side: T.DoubleSide,
             })
-          if (g === 'tower') {
-            const inst = new T.InstancedMesh(geo, m, 16)
-            let i = 0
-            for (const y0 of [0, 4.02])
-              for (const y of [-0.48, 0.48])
-                for (const x of [-1.47, -0.49, 0.49, 1.47])
-                  inst.setMatrixAt(
-                    i++,
-                    new T.Matrix4()
-                      .makeRotationZ(y < 0 ? Math.PI : 0)
-                      .setPosition(x, y + y0, -1.798),
-                  )
-            world.add(inst)
-          } else world.add(new T.Mesh(geo, m))
+          if (key === 'CW 透视水体') {
+            m.transparent = true
+            m.opacity = 0.15
+            m.depthWrite = false
+          }
+          world.add(new T.Mesh(geo, m))
         }
       }
       if (renderer.getContext().isContextLost()) throw Error()
@@ -206,7 +201,8 @@ export function visual({ views, lines }, choose) {
     $('#render').hidden = orbit && !!scene
     gl.hidden = !$('#render').hidden
     $('#hint').textContent = ''
-    if (!orbit) $('#render').src = window.washImage?.(k) ?? 'assets/views/' + k + '.webp'
+    if (!orbit)
+      $('#render').src = window.washImage?.(k) ?? 'assets/views/' + k + '.webp'
     else if (!scene) load()
     else $('#hint').textContent = '拖动旋转 · 滚轮缩放'
   }
@@ -235,7 +231,124 @@ export function visual({ views, lines }, choose) {
     else ctx.stroke()
     ctx.globalAlpha = 1
   }
-  function paint(d, v, q, t, selected, stale) {
+  function particle(p, r, color) {
+    const [x, y] = xy(p)
+    ctx.fillStyle = color
+    ctx.beginPath()
+    ctx.arc(x, y, r, 0, 2 * Math.PI)
+    ctx.fill()
+  }
+  function pretreatment(t, active, step) {
+    const detail = view === 'plant',
+      scale = detail ? Math.max(0.72, Math.min(w / 930, h / 460)) : 0.64
+    const phase = active ? (t / 6) % 1 : 0
+    const lift = Math.min(
+      1,
+      Math.max(0, (phase - 0.68) * 12),
+      Math.max(0, (1 - phase) * 12),
+    )
+    const travel = Math.min(1, phase / 0.68, Math.max(0, (0.94 - phase) / 0.18))
+    const scraper = 8.71 + 2.88 * travel
+    const height = 2.025 + 0.29 * lift
+    if (active) {
+      for (let i = 0; i < 36; i++) {
+        const f = (i * 0.38197 + t * 0.33) % 1
+        const cross = (i * 0.754877666) % 1
+        // The tank baffles slow the incoming stream; the pump draws from the far end.
+        particle(
+          [
+            0.72 + f * 1.65,
+            -1.17 + 0.69 * Math.sin(f * 7 + cross * 3),
+            0.7 + 0.89 * cross,
+          ],
+          1.9 * scale,
+          '#8af7ff',
+        )
+        const a = 2.8 * t + i * 2.4
+        particle(
+          [
+            4.09 + 0.74 * Math.cos(a),
+            -1.1 + 0.81 * Math.sin(a),
+            0.73 + cross * 0.93,
+          ],
+          (1 + f * 2.7) * scale,
+          '#ffe08d',
+        )
+        particle(
+          [6.8 + (cross - 0.5) * (2.17 - 1.96 * f), -2.32, 1.93 - f * 1.42],
+          2.45 * scale,
+          '#ffbf53',
+        )
+        const px = 8.75 + cross * 2.4,
+          py = -2.12 + 0.42 * Math.cos(i)
+        particle([px, py, 0.56 + 1.13 * f], 1.81 * scale, '#edffff')
+        if (i % 3 === 0)
+          particle([px, py, 0.626 + 1.13 * f], 2.41 * scale, '#ec9d42')
+        if (phase < 0.82) {
+          const sx = Math.max(phase >= 0.68 ? 11.76 : scraper + 0.07, px)
+          particle(
+            [
+              sx,
+              -2.12 + 2.17 * ((i * 0.41421356) % 1),
+              1.76 +
+                Math.max(0, sx - 11.14) * 0.83 -
+                Math.max(0, phase - 0.68) * 4,
+            ],
+            2.65 * scale,
+            '#b97430',
+          )
+        }
+      }
+      for (const x of [3.4, 4.7])
+        particle(
+          [x, -0.83, 1.61 - ((t * 1.4) % 1) * 0.74],
+          2 * scale,
+          '#ffdb3c',
+        )
+      const dx = 0.81 * Math.cos(3 * t),
+        dy = 0.81 * Math.sin(3 * t)
+      line(
+        [
+          [4.09 - dx, -1.02 - dy, 0.77],
+          [4.09 + dx, -1.02 + dy, 0.77],
+        ],
+        '#ffbe3a',
+        3 * scale,
+      )
+    }
+    const blade = [
+      [scraper, -2.31, height],
+      [scraper, 0.27, height],
+    ]
+    line(blade, '#123f69', 9 * scale)
+    line(blade, '#4eafff', 5 * scale)
+    line(
+      blade.map(([x, y, z]) => [x + 0.045, y, z - 0.16]),
+      '#ffbb32',
+      3 * scale,
+    )
+    if (detail) {
+      const labels = [
+        [1.3, '格栅调节', 1],
+        [4.09, '加药搅拌', 2],
+        [6.8, '斜板沉淀', 2],
+        [10.27, '气浮刮渣', 3],
+      ]
+      for (const [x, title, index] of labels) {
+        const [cx, cy] = xy([x, -2.62, 0.05]),
+          cy2 = Math.min(h - 13, cy + 12)
+        ctx.fillStyle = index === step ? '#0069ca' : '#153959e6'
+        ctx.beginPath()
+        ctx.roundRect(cx - 31, cy2 - 10, 62, 20, 5)
+        ctx.fill()
+        ctx.fillStyle = '#fff'
+        ctx.font = '600 12px sans-serif'
+        ctx.textAlign = 'center'
+        ctx.fillText(title, cx, cy2 + 4)
+      }
+    }
+  }
+  function paint(d, v, q, t, selected, stale, step) {
     if (dirty) {
       try {
         frame()
@@ -247,77 +360,82 @@ export function visual({ views, lines }, choose) {
     ctx.clearRect(0, 0, w, h)
     ctx.lineJoin = ctx.lineCap = 'round'
     if (view === 'orbit' && !scene) return
-    const level = -2.055 + d.feedLevel * 0.0203
+    if (view !== 'bay' && view !== 'film')
+      pretreatment(t, !stale && q.feed > 0, step)
     if (view !== 'bay') {
+      const level = 0.29 + d.feedLevel * 0.0111
       line(
         [
-          [-2.18, -1.22, -2.08],
-          [2.18, -1.22, -2.08],
-          [2.18, -1.22, level],
-          [-2.18, -1.22, level],
+          [9.2, 2.49, 0.29],
+          [11.18, 2.49, 0.29],
+          [11.18, 2.49, level],
+          [9.2, 2.49, level],
         ],
         '#087fee',
         1,
-        0.23,
+        0.19,
         true,
       )
       line(
         [
-          [-2.18, -1.22, level],
-          [2.18, -1.22, level],
+          [9.2, 2.49, level],
+          [11.18, 2.49, level],
         ],
         '#6ef9ff',
         2,
-        0.9,
+        0.94,
       )
       line(
         [
-          [5.62, -1.06, 0.22],
-          [5.62, -1.06, 1.84],
+          [4.86, 2.61, 0.26],
+          [4.86, 2.61, 2.32],
         ],
         '#104069',
         6,
-        0.6,
+        0.64,
       )
       line(
         [
-          [5.62, -1.06, 0.22],
-          [5.62, -1.06, 0.22 + (1.62 * d.cleanLevel) / 100],
+          [4.86, 2.61, 0.26],
+          [4.86, 2.61, 0.26 + d.cleanLevel * 0.0206],
         ],
         '#28f2d3',
         4,
       )
-      if (d.fouling > 0)
-        for (const x of [-1.47, -0.49, 0.49, 1.47]) {
-          line(
+      for (let i = 0; i < 4; i++) {
+        const low = 0.46 + i * 0.16
+        line(
+          [
+            [9.84, 3.21, low],
+            [10.54, 3.21, low],
+            [10.54, 3.21, low + 0.14],
+            [9.84, 3.21, low + 0.14],
+          ],
+          '#b57528',
+          1,
+          d.fouling * 0.0048,
+          true,
+        )
+      }
+      if (q.air && !stale && d.feedLevel > 3)
+        for (let i = 0; i < Math.min(108, q.air * 2); i++) {
+          particle(
             [
-              [x - 0.32, -1.21, -1.68],
-              [x + 0.32, -1.21, -1.68],
-              [x + 0.32, -1.21, -0.34],
-              [x - 0.32, -1.21, -0.34],
+              10.19 + 0.65 * Math.sin(i * 72.48) + 0.02 * Math.cos(t * 4 + i),
+              3.12,
+              0.33 + (level - 0.33) * ((t * 0.48 + i * 0.1777) % 1),
             ],
-            '#b57528',
-            1,
-            (0.48 * d.fouling) / 100,
-            true,
+            view === 'film' ? 1.87 : 1,
+            '#d9faffbc',
           )
         }
-      if (q.air && !stale && d.feedLevel > 3)
-        for (let i = 0; i < Math.min(140, q.air * 3); i++) {
-          const [x, y] = xy([
-            Math.sin(i * 72.48) * 1.89 + 0.038 * Math.sin(t * 5 + i),
-            -1.23,
-            -2 + (level + 2) * ((t * 0.48 + i * 0.1777) % 1),
-          ])
-          ctx.fillStyle = '#d9faffbc'
-          ctx.beginPath()
-          ctx.arc(x, y, view === 'film' ? 2 : 1, 0, 7)
-          ctx.fill()
-        }
     }
+
     if (!stale) {
       const flows = {
         feed: q.feed,
+        lift: q.feed,
+        mix: q.feed,
         separate: q.feed,
         inlet: q.feed,
         air: q.air,
@@ -332,6 +450,11 @@ export function visual({ views, lines }, choose) {
       for (const [k, ps] of Object.entries(lines)) {
         const f = flows[k]
         if (!f) continue
+        if (
+          view === 'film' &&
+          ['feed', 'lift', 'mix', 'separate', 'uv', 'spray'].includes(k)
+        )
+          continue
         const c =
           {
             product: '#0083ff',
@@ -359,9 +482,14 @@ export function visual({ views, lines }, choose) {
                     (t * (1.2 + q.spray * 0.19) + k * 0.121 + j * 0.442) % 1,
                   b = a + 0.13
                 const spot = (u) => [
-                  x + i * (2.03 - u * 0.92),
-                  -0.32 + Math.sin(k * 22.5 + j) * u * 0.36,
-                  z - u * 0.19 - u * u * (0.12 + 0.22 * Math.cos(k * 14.1)),
+                  (x + i * (2.03 - u * 0.92)) * 0.76 - 6.1,
+                  (-0.32 + Math.sin(k * 22.5 + j) * u * 0.36) * 0.76 - 0.8,
+                  (z -
+                    u * 0.19 -
+                    u * u * (0.12 + 0.22 * Math.cos(k * 14.1)) -
+                    3.18) *
+                    0.76 +
+                    0.15,
                 ]
                 line(
                   [spot(a), spot(b)],
@@ -372,8 +500,8 @@ export function visual({ views, lines }, choose) {
               }
             }
     }
-    valves.forEach(([key, name, id, p], i) => {
-      const [x, y] = xy(p),
+    valves.forEach(([key, name, id], i) => {
+      const [x, y] = xy(anchors[key]),
         button = spots[i],
         sel = key === selected
       ctx.save()

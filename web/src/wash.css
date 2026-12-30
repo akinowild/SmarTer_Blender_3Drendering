@@ -854,3 +854,27 @@ pre {
     margin-block: 7px;
   }
 }
+#steps button {
+  white-space: nowrap;
+}
+@media (max-width: 1250px) {
+  #steps button + button:before {
+    display: none;
+  }
+  #steps button {
+    padding: 5px 2px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 980px) {
+  #steps {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+@media (max-width: 570px) {
+  #views button {
+    padding-inline: 5px;
+    font-size: 11px;
+  }
+}

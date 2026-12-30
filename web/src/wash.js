@@ -108,16 +108,28 @@ async function start() {
       '回用箱供水，喷淋泵把水送到两条车道。冲洗废水流入格栅沟。',
     ],
     [
-      '预处理',
+      '格栅调节',
       'fill',
       'plant',
-      '废水先经斜板沉淀去除泥砂，再经溶气气浮除油，随后进入膜池。',
+      '格栅拦住大块杂物。调节池暂存并混合来水，缓冲水量、水质波动，提升泵再将水送往混凝池。',
+    ],
+    [
+      '混凝沉淀',
+      'fill',
+      'plant',
+      '药剂随搅拌扩散，细小颗粒聚成絮团。水流进入斜板区，絮团沉降并滑入底部泥斗。',
+    ],
+    [
+      '溶气气浮',
+      'fill',
+      'plant',
+      '微气泡附着油滴和剩余絮体，带它们上浮。刮渣机将浮渣推入右侧独立槽，出水送往膜池。',
     ],
     [
       '膜过滤',
       'filter',
       'film',
-      '抽吸泵建立跨膜压差，水透过碳化硅膜片，悬浮物留在膜池内。',
+      '气浮出水进入单模块四层膜池。抽吸泵建立跨膜压差，水透过膜片，悬浮物留在池内。',
     ],
     [
       '消毒回用',
@@ -134,11 +146,11 @@ async function start() {
     [
       '化洗',
       'cip',
-      'plant',
+      'film',
       '按压差变化安排化学清洗。废液单独收集外运，不返回调节池。此步仅展示维护工况。',
     ],
   ]
-  const manual = { reuse: 3, filter: 2, backwash: 4, cip: 5, fill: 1 }
+  const manual = { reuse: 5, filter: 4, backwash: 6, cip: 7, fill: 1 }
   function pause(reset = true) {
     play = false
     paused = false
@@ -202,7 +214,9 @@ async function start() {
     b.onclick = () => {
       mode(k)
       if (k !== 'reuse')
-        world.select(['filter', 'backwash'].includes(k) ? 'film' : 'plant')
+        world.select(
+          ['filter', 'backwash', 'cip'].includes(k) ? 'film' : 'plant',
+        )
       else world.select('all')
     }
     $('#presets').append(b)
@@ -385,7 +399,7 @@ async function start() {
       panel()
       ui = 0
     }
-    world.paint(d, v, q, clock, selected, stale)
+    world.paint(d, v, q, clock, selected, stale, step)
     requestAnimationFrame(loop)
   }
   const valveFields = valves.map(([k, n]) => [k, n, '%', 100])

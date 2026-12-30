@@ -36,10 +36,10 @@
             <h1>平板膜回用系统</h1>
             <div class="spacer"></div>
             <div id="views">
-              <button data-view="all" class="on">全景剖面</button
+              <button data-view="all" class="on">站区全景</button
               ><button data-view="bay">洗车间</button
-              ><button data-view="plant">地下站</button
-              ><button data-view="film">膜池</button
+              ><button data-view="plant">预处理</button
+              ><button data-view="film">四层膜池</button
               ><button data-view="orbit">自由 3D</button>
             </div>
           </div>
@@ -47,7 +47,7 @@
             <img
               id="render"
               src="assets/views/all.webp"
-              alt="双工位洗车平台与地下平板膜处理站 Blender 剖面"
+              alt="同层布置的双工位洗车间和水处理站"
             /><canvas id="gl" hidden></canvas><canvas id="fx"></canvas>
             <div id="spots"></div>
             <small id="hint"></small>
@@ -209,9 +209,9 @@
         <div class="spacer"></div>
         <button data-close>✕</button>
       </div>
-      <h3>地面收集，地下处理</h3>
+      <h3>从格栅到喷淋回用</h3>
       <p>
-        两条车道的冲洗水经格栅沟收集。斜板沉淀分离泥砂，溶气气浮去除浮油。预处理后的水进入浸没式碳化硅平板膜池，抽吸泵将透过水送去紫外消毒，再进入回用箱供喷淋泵取用。
+        双工位洗车间与水处理站在同一地坪。格栅拦截大块杂物，调节池缓冲水量和水质波动，提升泵将池水送入混凝池。投药搅拌后，细颗粒聚成絮团，沿斜板沉入泥斗。残留絮体和油滴随微气泡上浮，刮渣机将浮渣推入独立槽。气浮出水作为原水进入单模块四层碳化硅平板膜池，透过水经紫外消毒后进入回用箱，供喷淋泵取用。
       </p>
       <h3>反洗、清洗和排泥</h3>
       <p>
@@ -225,7 +225,7 @@
       <p>
         资料依据为《Car Wash Wastewater Recycling System》第 1 页。V1 至 V7
         参照图中编号，V8 用于演示独立清洗回路。推演按每 200 L
-        喷淋回用水折算一辆车，读数为本次模拟累计。设备布局、尺寸、控制逻辑及监控初值均为演示，不能用于工程选型或现场操作。画面流线为工艺示意，地下站可查看平板膜独立工况。点击阀门名称调节开度，切换工况将重设阀组。
+        喷淋回用水折算一辆车，读数为本次模拟累计。设备布局、尺寸、控制逻辑及监控初值均为演示，不能用于工程选型或现场操作。画面流线为工艺示意，切换至四层膜池可查看膜过滤工况。点击阀门名称调节开度，切换工况将重设阀组。
       </p>
       <button id="toPlan" class="primary">打开用水测算</button>
     </dialog>

@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "mode": "reuse",
+  "feedLevel": 82,
+  "cleanLevel": 62,
+  "frequency": 42,
+  "tmp": 24,
+  "productFlow": 4.5,
+  "turbidity": 0.22,
+  "total": 12.8,
+  "backwashFlow": 6,
+  "sprayFlow": 4,
+  "feedFlow": 5,
+  "cipFlow": 2.6,
+  "drainFlow": 3,
+  "airFlow": 36,
+  "uv": 1,
+  "cars": 64,
+  "fouling": 18,
+  "valves": {
+    "inlet": 100,
+    "product": 100,
+    "backwash": 0,
+    "spray": 100,
+    "air": 80,
+    "vent": 0,
+    "drain": 0,
+    "cip": 0
+  }
+}

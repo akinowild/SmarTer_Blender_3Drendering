@@ -1,13 +1,24 @@
 # SmarTer · 碳化硅陶瓷膜三维交互实训
 
-仓库包含平板膜和柱式膜两套独立的 Blender 场景与 Web 交互演示。使用 Node.js 22 或更高版本，在仓库根目录执行 `npm ci`，然后按下表启动。两个服务可以分别在两个终端运行。
+仓库包含平板膜安装、洗车废水回用和 X200 柱式膜三套 Blender 场景，提供两个 Web 项目。使用 Node.js 22 或更高版本，在仓库根目录执行 `npm ci`，然后按下表启动。两个服务可以分别在两个终端运行。
 
 | 演示 | 启动命令 | 本机访问 | 可编辑场景 |
 | --- | --- | --- | --- |
-| [平板膜池](#平板膜池) | `npm run dev` | [5173](http://127.0.0.1:5173/) | [SiC_Membrane_Hall.blend](blender/SiC_Membrane_Hall.blend) |
+| [洗车废水回用](docs/wash.md) | `npm run dev` | [5173](http://127.0.0.1:5173/) | [SmarTer_Wash.blend](blender/SmarTer_Wash.blend) |
+| [平板膜池](#平板膜池) | `npm run dev` | [5173/training.html](http://127.0.0.1:5173/training.html) | [SiC_Membrane_Hall.blend](blender/SiC_Membrane_Hall.blend) |
 | [X200 柱式膜车间](column-x200/README.md) | `npm run dev:column` | [5174](http://127.0.0.1:5174/) | [SiC_X200.blend](column-x200/blender/SiC_X200.blend) |
 
 在根目录运行 `npm run check` 校验两个项目，执行 `npm run build` 生成两份可直接打开的离线 HTML。两个项目默认使用教学模拟数据，未预设现场地址。
+
+## 洗车废水回用
+
+平板膜项目默认进入双工位洗车回用监控。点击「流程演示」查看地面喷淋、地下预处理、平板膜过滤、紫外消毒与清洗。点击「膜塔安装实训」返回原 15 步实训。两个入口共用膜塔网格，训练进度与监控数据相互独立。
+
+[![双工位洗车平台和地下处理站](web/assets/views/all.webp)](docs/wash.md)
+
+- 「修改数据」可编辑 16 个数值和 8 个阀位，支持导入、导出[配置](web/telemetry.json)。外部数据使用只读 HTTPS 接口，不向 PLC 写入。
+- 「用水测算」可比较每日净产水、可供车次及补水缺口，支持 CSV 导出。默认示例为每日 80 辆，净产水 16 m³，需补水 3.2 m³。
+- [工艺、假设、数据接口与 Blender 重建说明](docs/wash.md) · [监控代码](web/src/wash.js) · [模拟和测算](web/src/process.js)
 
 ## X200 柱式膜车间
 
@@ -36,7 +47,7 @@ npm ci
 npm run dev
 ```
 
-打开 [http://127.0.0.1:5173](http://127.0.0.1:5173)，点左下角的 **自动演示**。默认倍速下全程约 93 秒。再次点击可暂停，保留现场画面和监测读数。按 `Ctrl+C` 停止服务。
+打开[平板膜安装实训](http://127.0.0.1:5173/training.html)，点左下角的 **自动演示**。默认倍速下全程约 93 秒。再次点击可暂停，保留现场画面和监测读数。按 `Ctrl+C` 停止服务。
 
 使用支持 WebGL 2 和 `DecompressionStream` 的现代浏览器，并开启硬件加速。开发服务器只监听本机，可用环境变量 `PORT` 更改端口。
 
@@ -78,7 +89,7 @@ npm run build
 | [web/src/scene.js](web/src/scene.js) | 三维渲染、相机、钢索、膜塔实例、进水立管、泵和粒子 |
 | [web/src/sim.js](web/src/sim.js) | 步骤状态、联动、液位、产水和污染程度的演示模型 |
 | [web/src/app.js](web/src/app.js) | 控制台、输入事件、状态反馈和动画循环 |
-| [web/index.html](web/index.html) 与 [web/src/app.css](web/src/app.css) | 页面结构与响应式布局 |
+| [web/training.html](web/training.html) 与 [web/src/app.css](web/src/app.css) | 页面结构与响应式布局 |
 | [tools/serve.mjs](tools/serve.mjs) 与 [tools/build.mjs](tools/build.mjs) | 本地开发服务与离线打包 |
 | [tests/](tests/) | Node.js 内置测试框架运行的流程和资源校验 |
 
@@ -106,7 +117,7 @@ npm run build
 
 ### 模拟边界
 
-本项目用于工艺讲解和操作演示，未连接 PLC 或现场设备。水处理段的模拟时间按 120 倍压缩，播放倍速在此基础上生效。过滤流量根据表压幅值与模拟污染程度估算，累计量为毛产水量。注水、排污与清洗采用分段动画，未计算完整物料衡算。演示阈值、吊装路径及清洗强度均不可作为设备选型、施工校核、现场控制或安全作业依据。
+原平板膜安装实训用于工艺讲解和操作演示，未连接 PLC 或现场设备。水处理段的模拟时间按 120 倍压缩，播放倍速在此基础上生效。过滤流量根据表压幅值与模拟污染程度估算，累计量为毛产水量。注水、排污与清洗采用分段动画，未计算完整物料衡算。演示阈值、吊装路径及清洗强度均不可作为设备选型、施工校核、现场控制或安全作业依据。
 
 ### 第三方资源
 

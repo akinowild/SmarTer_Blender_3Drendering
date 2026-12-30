@@ -517,40 +517,44 @@ for j in range(68):
         random.uniform(0.02, 0.055),
         gold,
     )
-# P0 mounted on a plinth just above the floor. The discharge elbow meets
-# the vertical riser in front of the pump, clear of the baffles.
-group("02B · P0 潜水提升泵")
-px, py = 2.26, -1.78
-box("潜泵底座", (px, py, -1.70), (0.5, 0.58, 0.12), dark, 0.025)
-for h, r, d, m in [
-    (-1.565, 0.162, 0.15, steel),
-    (-1.42, 0.219, 0.17, ocean),
-    (-1.29, 0.189, 0.08, steel),
-    (-1.066, 0.177, 0.40, ocean),
-    (-0.84, 0.179, 0.067, blue),
-    (-0.79, 0.125, 0.055, yellow),
+# P0 sits on the intact right-hand slab, beyond the cut edge at x=2.80.
+# Only the inlet pipe and strainer descend below grade in the last chamber.
+group("02B · P0 地面自吸提升泵")
+px, py, pz = 3.18, -2.98, 0.48
+sx, sy, sz = 2.33, -1.78, -1.46
+box("P0 地脚基础", (3.49, py, 0.067), (1.25, 0.76, 0.134), slab, 0.02)
+box("P0 底座", (3.49, py, 0.163), (1.21, 0.72, 0.058), dark, 0.012)
+for x in [2.97, 4.01]:
+    for y0 in [py - 0.302, py + 0.302]:
+        disk("地脚螺栓", x, y0, 0.208, 0.033, 0.04, steel)
+box("泵脚", (px, py, 0.247), (0.29, 0.44, 0.118), blue, 0.016)
+box("电机支座", (3.77, py, 0.246), (0.42, 0.35, 0.112), blue, 0.012)
+for name, x0, x1, r, m in [
+    ("进水法兰", 2.825, 2.875, 0.136, steel),
+    ("进水短节", 2.87, 3.06, 0.086, ocean),
+    ("泵盖", 3.00, 3.055, 0.224, blue),
+    ("自吸泵壳", 3.045, 3.32, 0.271, ocean),
+    ("联轴器护罩", 3.32, 3.525, 0.123, yellow),
+    ("电机", 3.52, 3.99, 0.183, ocean),
+    ("风扇罩", 3.99, 4.055, 0.192, blue),
 ]:
-    disk("P0 泵体", px, py, h, r, d, m)
-for i in range(10):
-    a = i * pi / 5
-    box(
-        "泵体散热筋",
-        (px + 0.176 * cos(a), py + 0.176 * sin(a), -1.06),
-        (0.031, 0.025, 0.32),
-        blue,
-        0.004,
-        (0, 0, a),
-    )
-for i in range(4):
-    disk("吸水滤网", px, py, -1.628 + 0.032 * i, 0.17, 0.012, dark)
-for h in [-1.1, -0.12, 0.75, 1.89]:
-    disk("提升管法兰", 1.91, py, h, 0.098, 0.054, steel)
-for x in [2.16, 2.37]:
-    tube("检修导杆", (x, -1.50, -1.64), (x, -1.50, 0.02), 0.021, steel)
-box("检修导架", (2.26, -1.5, 0.028), (0.68, 0.115, 0.095), steel, 0.012)
-tag(px, -2.10, -1.072, 0.52, "P0")
+    tube(name, (x0, py, pz), (x1, py, pz), r, m, 40)
+for j in range(8):
+    x = 3.554 + j * 0.053
+    tube("电机散热鳍片", (x, py, pz), (x + 0.018, py, pz), 0.202, blue, 32)
+box("接线盒", (3.74, py, 0.703), (0.23, 0.204, 0.105), ocean, 0.012)
+disk("出水短节", px, py, 0.768, 0.102, 0.132, ocean)
+disk("出水法兰", px, py, 0.835, 0.142, 0.045, steel)
+disk("提升管法兰", px, py, 1.77, 0.098, 0.054, steel)
+box("泵号牌", (px, py - 0.264, 0.485), (0.30, 0.038, 0.17), blue, 0.017)
+label("P0", (px, py - 0.29, 0.485), 0.115, white)
 for o in col.objects:
     o["batch"] = "liftPump"
+group("02C · P0 吸水管滤网")
+disk("滤网接头", sx, sy, sz + 0.135, 0.111, 0.058, steel)
+disk("吸水滤筒", sx, sy, sz, 0.092, 0.218, dark)
+for i in range(5):
+    disk("滤筒格栅", sx, sy, sz - 0.097 + i * 0.047, 0.105, 0.017, steel)
 group("03 · 加药搅拌及絮凝")
 basin(4.09, y, 2.17, 2.77, 1.88, "02   混凝搅拌", teal)
 for x in [3.4, 4.7]:
@@ -752,11 +756,14 @@ lines = {
         [0.696, -1.1, -0.62],
     ],
     "lift": [
-        [px, py, -1.42],
-        [1.91, py, -1.42],
-        [1.91, py, 2.19],
-        [3.31, py, 2.19],
-        [3.31, py, 1.56],
+        [sx, sy, sz],
+        [sx, sy, pz],
+        [sx, py, pz],
+        [px, py, pz],
+        [px, py, 2.19],
+        [px, -1.78, 2.19],
+        [3.31, -1.78, 2.19],
+        [3.31, -1.78, 1.56],
     ],
     "mix": [[4.71, -1.7, 1.56], [5.86, -1.7, 1.56]],
     "separate": [[7.67, -0.47, 1.82], [8.66, -0.47, 1.82], [8.66, -0.47, 0.6]],
@@ -992,7 +999,7 @@ b.ops.wm.save_as_mainfile(
             "views": views,
             "lines": lines,
             "anchors": anchors,
-            "pit": {"bottom": pit_bottom, "level": pit_level, "pump": [px, py, -1.42]},
+            "pit": {"bottom": pit_bottom, "level": pit_level, "pump": [px, py, pz]},
         }
     )
 )

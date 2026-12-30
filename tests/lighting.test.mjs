@@ -5,15 +5,22 @@ import { gunzipSync } from 'node:zlib'
 import { normalizeLighting } from '../web/src/lighting.js'
 const read = (path) => readFileSync(new URL('../web/' + path, import.meta.url))
 const { views, lines, pit } = JSON.parse(read('assets/geometry.json'))
-test('格栅落水入地下池，P0 潜水提升至地上混凝池', () => {
+test('格栅落水入地下池，地坪上的 P0 从水面下吸水并送至原混凝池入口', () => {
   assert.ok(views.pit)
   assert.ok(
-    pit.bottom < pit.pump[2] && pit.pump[2] < pit.level && pit.level < 0,
+    pit.bottom < lines.lift[0][2] &&
+      lines.lift[0][2] < pit.level &&
+      pit.level < 0 &&
+      pit.pump[2] > 0,
   )
   assert.ok(lines.feed[0][2] >= 0 && lines.feed.at(-1)[2] < pit.level)
-  assert.deepEqual(lines.lift[0], pit.pump)
+  const pumpIndex = lines.lift.findIndex((point) =>
+    point.every((v, i) => v === pit.pump[i]),
+  )
+  assert.ok(pumpIndex > 0 && pumpIndex < lines.lift.length - 1)
+  assert.ok(lines.lift.slice(pumpIndex).every((p) => p[2] > 0))
   const outlet = lines.lift.at(-1)
-  assert.ok(outlet[2] > 0 && outlet[0] > 3 && outlet[0] < 5)
+  assert.deepEqual(outlet, [3.31, -1.78, 1.56])
   assert.ok(lines.lift.some((p) => p[2] > outlet[2]))
   assert.ok(
     lines.lift.some(
@@ -26,14 +33,16 @@ test('格栅落水入地下池，P0 潜水提升至地上混凝池', () => {
     ),
   )
 })
-test('自由视角的地下池网格和泵体使用相同标高', () => {
+test('自由视角中池体保持地下，整套 P0 落在右侧地坪上', () => {
   const buf = gunzipSync(read('assets/wash.bin'))
   const n = buf.readUInt32LE(0)
   const [, groups] = JSON.parse(buf.subarray(4, 4 + n))
   let offset = 4 + n,
     low = Infinity,
     high = -Infinity,
-    pump = false
+    pumpFloor = Infinity,
+    pumpLeft = Infinity,
+    pumpTop = -Infinity
   for (const [batch, , count] of groups) {
     if (batch === 'pit' || batch === 'liftPump')
       for (let i = 0; i < count; i++) {
@@ -41,11 +50,17 @@ test('自由视角的地下池网格和泵体使用相同标高', () => {
         if (batch === 'pit') {
           low = Math.min(low, z)
           high = Math.max(high, z)
-        } else if (Math.abs(z - pit.pump[2]) < 0.15) pump = true
+        } else {
+          pumpFloor = Math.min(pumpFloor, z)
+          pumpTop = Math.max(pumpTop, z)
+          pumpLeft = Math.min(pumpLeft, buf.readInt16LE(offset + 6 * i) / 1500)
+        }
       }
     offset += 9 * count + (count % 2)
   }
-  assert.ok(low <= pit.bottom + 0.05 && high < 0.1 && pump)
+  assert.ok(low <= pit.bottom + 0.05 && high < 0.1)
+  assert.equal(pumpFloor, 0)
+  assert.ok(pumpLeft >= 2.8 && pumpTop > pit.pump[2])
 })
 test('配置预设和损坏的本地光影值', () => {
   const cfg = JSON.parse(read('lighting.json'))

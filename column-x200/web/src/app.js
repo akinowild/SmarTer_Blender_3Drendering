@@ -19,10 +19,13 @@ import {
   position,
   targetX,
 } from './sim.js'
+import { install } from './monitor.js'
 import { setup } from './scene.js'
 const $ = (q) => document.querySelector(q),
   all = (q) => Array.from(document.querySelectorAll(q))
+let dashboard
 const paths = {
+  edit: 'm4 16-1 5 5-1L21 7l-4-4L4 16Zm10-10 4 4M12 21h9',
   alert: 'M12 3 2 20h20L12 3zm0 6v5m0 3h.01',
   pump: 'M3 6h6v6H3zM6 12v7h12v-4m-4 0V8h7v7zM4 3h4m7 2h5',
   help: 'M12 17h.01 M9 9a3 3 0 1 1 5 2l-2 2v.5 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',
@@ -136,6 +139,7 @@ const sceneNames = [
 ]
 const plan = [0, 4, 7, 4, 2, 6, 0, 0, 5, 3, 0, 0, 0, 0, 0, 0, 0]
 function focus(id) {
+  dashboard?.view(id)
   world?.preset(id)
   $('#loc').textContent = sceneNames[id]
   dirty = true
@@ -253,6 +257,7 @@ const jump = (k) => {
 }
 function refresh() {
   dirty = true
+  if (dashboard?.active) return
   const { k, t, auto, paused, run, alarm } = s,
     c = chapter(k),
     r = read(s)
@@ -471,7 +476,7 @@ function refresh() {
           refresh()
         }),
     )
-    all('input').forEach((el) => {
+    all('#actions input').forEach((el) => {
       el.disabled = (k < 5 || k === 8) && run
       el.oninput = () => {
         let v = Number(el.value)
@@ -494,7 +499,7 @@ function refresh() {
   }
   const bar = all('#steps u')[k - chapters[c]]
   if (bar) bar.style.width = 8 + 92 * t + '%'
-  for (const el of all('input')) {
+  for (const el of all('#actions input')) {
     const value =
       el.id === 'travel'
         ? Math.round(t * 100)
@@ -533,6 +538,7 @@ function refresh() {
               : r.waste
                 ? [['#ff9836', '排放']]
                 : []
+  delete $('#legend').dataset.value
   $('#legend').innerHTML = pipes
     .map(([col, name]) => '<i style="background:' + col + '"></i>' + name)
     .join('　')
@@ -561,9 +567,9 @@ function refresh() {
 }
 click('help', () => {
   if (s.run) pause(s)
-  $('dialog').showModal()
+  $('#guide').showModal()
 })
-click('close', () => $('dialog').close())
+click('close', () => $('#guide').close())
 click('reset', () => load(0))
 click('primary', () => act(false))
 click('play', () => act(true))
@@ -608,10 +614,11 @@ window.addEventListener('resize', () => {
 new ResizeObserver(() => {
   dirty = true
 }).observe($('#stage'))
+let lastDashboard = 0
 function loop(now) {
   const dt = Math.min(0.25, (now - previous) / 1000)
   previous = now
-  const moving = s.run
+  const moving = s.run && !dashboard?.active
   if (moving) {
     const count = Math.ceil((dt * s.speed) / 0.04)
     for (let i = 0; i < count; i++) tick(s, dt / count)
@@ -620,12 +627,17 @@ function loop(now) {
       lastUI = now
     }
   }
+  const paint = dirty || now - lastDashboard >= 90
+  const motion = dashboard?.render(dt, paint)
+  if (paint) lastDashboard = now
   if (
     world &&
-    (dirty || moving || (!world.lite && now < dragUntil)) &&
-    now - renderTime > (world.lite ? 90 : 15)
+    (dirty || moving || motion || (!world.lite && now < dragUntil)) &&
+    now - renderTime > (world.fallback ? 42 : world.lite ? 170 : 28) &&
+    (!world.ready || world.ready())
   ) {
     world.frame(Math.min(0.18, (now - renderTime) * 0.001))
+    dashboard?.project(world)
     renderTime = now
     dirty = false
   }
@@ -711,10 +723,14 @@ function fallback() {
   if (!$('#alt').hidden) return
   $('#hall').hidden = true
   $('#poster').hidden = false
+  $('#compatibility').hidden = false
+  $('#compatibility').onclick = () => location.reload()
   $('#tools').hidden = true
   $('#alt').hidden = false
+  $('#labels').replaceChildren()
   world = {
     lite: true,
+    fallback: true,
     preset(i) {
       const image = ['hall', 'plan', 'close', 'core', 'hall', 'hall', 'hall', 'plan'][i]
       $('#poster').src = window.__fallback?.[image] ?? './assets/' + image + '.webp'
@@ -726,20 +742,41 @@ function fallback() {
       return false
     },
   }
-  focus(plan[s.k])
+  focus(dashboard?.active ? 0 : plan[s.k])
   world.frame()
 }
-refresh()
+try {
+  dashboard = await install({
+    s,
+    read,
+    load,
+    focus,
+    redraw: () => {
+      dirty = true
+    },
+  })
+} catch (e) {
+  console.error(e)
+  document.body.classList.remove('monitoring')
+  $('#sourceName').textContent = '配置加载失败'
+  $('#modify').disabled = true
+  $('#monitorTab').disabled = true
+  $('#source').onclick = () => alert('请检查 telemetry.json 后重新载入。' + e.message)
+  refresh()
+}
 try {
   world = await setup($('#hall'), s)
-  focus(plan[s.k])
+  focus(dashboard?.active ? 0 : plan[s.k])
   world.frame(0.03)
   dirty = false
   $('#poster').hidden = true
+  $('#compatibility').hidden = true
   $('#hall').addEventListener('webglcontextlost', fallback, { once: true })
 } catch (e) {
   console.warn('3D unavailable', e)
   fallback()
 }
 $('#loader').remove()
+previous = performance.now()
+dirty = true
 requestAnimationFrame(loop)

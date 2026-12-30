@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "mode": "filter",
+  "feedLevel": 78.5,
+  "cleanLevel": 46.2,
+  "feedPressure": 126,
+  "returnPressure": 94,
+  "permeatePressure": 9,
+  "frequency": 42,
+  "productFlow": 26.8,
+  "backwashFlow": 23.4,
+  "flushFlow": 29.6,
+  "cipFlow": 18.5,
+  "fillFlow": 32,
+  "turbidity": 0.16,
+  "fouling": 18,
+  "total": 1248.7,
+  "valves": {
+    "fill": 0,
+    "feed": 100,
+    "return": 75,
+    "product": 100,
+    "backwash": 0,
+    "drain": 0,
+    "cip": 0
+  }
+}

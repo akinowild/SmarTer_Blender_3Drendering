@@ -117,6 +117,7 @@ export function capacity(hz, strain) {
   return { pin, diff, tmp, flux, q: (flux * 181.6) / 1000 }
 }
 export function read(s) {
+  if (s.monitor) return s.monitor
   const { k, t, fault, alarm } = s,
     active = (s.run || s.paused) && !alarm
   const inj = k === 16 ? ease(t) : 0

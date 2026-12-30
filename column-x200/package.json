@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "node tools/serve.mjs",
     "test": "node --test",
-    "check": "node --check web/src/app.js && node --check web/src/scene.js && node --check web/src/sim.js && node --check tools/serve.mjs && node --check tools/build.mjs && node --test",
+    "check": "node --check web/src/telemetry.js && node --check web/src/monitor.js && node --check web/src/app.js && node --check web/src/scene.js && node --check web/src/sim.js && node --check tools/serve.mjs && node --check tools/build.mjs && node --test",
     "build": "node tools/build.mjs",
     "export:scene": "blender --background blender/SiC_X200.blend --disable-autoexec --python-exit-code 1 --python tools/export_blender.py"
   }

@@ -7,9 +7,11 @@
 | [平板膜池](#平板膜池) | `npm run dev` | [5173](http://127.0.0.1:5173/) | [SiC_Membrane_Hall.blend](blender/SiC_Membrane_Hall.blend) |
 | [X200 柱式膜车间](column-x200/README.md) | `npm run dev:column` | [5174](http://127.0.0.1:5174/) | [SiC_X200.blend](column-x200/blender/SiC_X200.blend) |
 
-在根目录运行 `npm run check` 校验两个项目，执行 `npm run build` 生成两份可直接打开的离线 HTML。运行数据均为教学模拟，未连接现场设备。
+在根目录运行 `npm run check` 校验两个项目，执行 `npm run build` 生成两份可直接打开的离线 HTML。两个项目默认使用教学模拟数据，未预设现场地址。
 
 ## X200 柱式膜车间
+
+默认打开运行监控。点击「修改数据」可编辑 14 项运行数据和 7 个阀位，或导入[模拟配置](column-x200/web/telemetry.json)。点击「模拟数据」可接入只读 HTTPS 数据源。外部模式禁止操阀，不向设备写入。点击「流程演示」进入安装、过滤与清洗实训。
 
 在 M01 的第 4 个工位完成双吊索挂接、行车对位、膜柱下放与接管。启动加压过滤后，切换到膜芯剖面，观察过滤和反洗时的流向变化。还可以操作 CIP 循环清洗，演练膜面污染、回流受阻和原水不足。
 

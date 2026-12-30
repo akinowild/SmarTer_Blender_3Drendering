@@ -11,6 +11,9 @@ const license = await read('vendor/three/LICENSE.txt')
 const imports = {
   core: 'vendor/three/three.core.min.js',
   three: 'vendor/three/three.module.min.js',
+  telemetry: 'src/telemetry.js',
+  monitor: 'src/monitor.js',
+  config: 'telemetry.json',
   sim: 'src/sim.js',
   scene: 'src/scene.js',
   app: 'src/app.js',
@@ -29,6 +32,9 @@ async function launch(data) {
   const js = (text) => URL.createObjectURL(new Blob([text], { type: 'text/javascript' }))
   const core = js(code(data.core))
   const three = js(code(data.three).replaceAll('./three.core.min.js', core))
+  window.__snapshot = JSON.parse(code(data.config))
+  const telemetry = js(code(data.telemetry))
+  const monitor = js(code(data.monitor).replaceAll('./telemetry.js', telemetry))
   const sim = js(code(data.sim))
   const model = URL.createObjectURL(new Blob([bytes(data.hall)]))
   const scene = js(
@@ -37,7 +43,14 @@ async function launch(data) {
       .replaceAll('../vendor/three/three.module.min.js', three)
       .replaceAll('./assets/hall.bin', model),
   )
-  await import(js(code(data.app).replaceAll('./sim.js', sim).replaceAll('./scene.js', scene)))
+  await import(
+    js(
+      code(data.app)
+        .replaceAll('./monitor.js', monitor)
+        .replaceAll('./sim.js', sim)
+        .replaceAll('./scene.js', scene),
+    )
+  )
 }
 const packed = html
   .replace('./assets/hall.webp', 'data:image/webp;base64,' + (await encode('assets/hall.webp')))

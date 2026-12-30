@@ -5,7 +5,7 @@ export async function setup(canvas, s) {
     pi = Math.PI
   const renderer = new T.WebGLRenderer({
     canvas,
-    antialias: true,
+    antialias: (globalThis.navigator?.hardwareConcurrency ?? 8) > 4,
     powerPreference: 'high-performance',
   })
   // Limit shader and fill cost on software rasterizers.
@@ -23,6 +23,7 @@ export async function setup(canvas, s) {
   renderer.shadowMap.type = T.PCFSoftShadowMap
   renderer.shadowMap.autoUpdate = false
   renderer.localClippingEnabled = true
+  let fence = null
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(38, 1, 0.008, 65)
   cam.up.set(0, 0, 1)
@@ -454,7 +455,25 @@ export async function setup(canvas, s) {
   foul.position.set(targetX, 0, 1.33)
   foul.rotation.x = pi / 2
   foul.scale.set(0.112, 1.3, 0.112)
+  const actuators = []
   function liquidFrame(r) {
+    if (s.valvePoints && !actuators.length) {
+      for (const { xyz, key } of s.valvePoints) {
+        const g = add(new T.Group())
+        g.position.set(...xyz)
+        const m = glow(0x1eb4a2)
+        rod([0, 0, -0.06], [0, 0, 0.071], 0.016, steel, g)
+        rod([-0.094, 0, 0.08], [0.094, 0, 0.08], 0.019, m, g)
+        ring([0, 0, 0.08], 0.091, 0.008, m, g)
+        actuators.push({ g, key, m })
+      }
+    }
+    for (const { g, key, m } of actuators) {
+      const n = s.openings?.[key] ?? 0
+      g.visible = s.k >= 5 && (key !== 'cip' || (s.k >= 11 && s.k <= 13))
+      g.rotation.z = ((100 - n) * Math.PI) / 200
+      m.color.set(s.selectedValve === key ? 0xffbb31 : n > 0 ? 0x00d7a8 : 0x59687b)
+    }
     const { k, t, feed: inLevel, clean: outLevel, clock } = s
     for (const [i, d] of drums.entries()) {
       const h = (i ? outLevel : inLevel) * d.h
@@ -466,7 +485,7 @@ export async function setup(canvas, s) {
     }
     jet.visible = r.filling
     if (r.filling) line(jet, V(-4.21, 0.306, 2.503), V(-4.21, 0.306, 0.21 + 2.38 * inLevel), 0.046)
-    hand.rotation.y = r.filling ? s.inlet * 0.06 : 0
+    hand.rotation.y = (s.openings?.fill ?? 0) * 0.06
     cart.visible = k >= 11 && k <= 13
     if (cart.visible)
       cart.scale.z =
@@ -474,9 +493,9 @@ export async function setup(canvas, s) {
     const sig = [
       r.feedPump,
       r.reverse,
-      r.prod || (k === 8 && t < 0.45),
-      r.reverse || (k === 8 && t > 0.7) || k === 9,
-      r.waste,
+      (s.openings?.product ?? 0) > 0,
+      (s.openings?.backwash ?? 0) > 0,
+      (s.openings?.drain ?? 0) > 0,
       r.cip,
     ]
     beacons.forEach((b, i) => {
@@ -501,14 +520,15 @@ export async function setup(canvas, s) {
                     : 'drain'
                   : ''
     for (const { keys, g, path, num, size, run, core } of routes) {
-      g.visible = keys.includes(mode) && core === (view === 3)
+      g.visible =
+        (keys.includes(mode) || (keys.includes('fill') && r.filling)) && core === (view === 3)
       if (!g.visible) continue
       for (let i = 0; i < num; i++) {
         const u =
           (i / num +
-            clock *
+            (s.flowClock ?? clock) *
               (core ? 0.42 : 1.38 / path.getLength()) *
-              (r.prod ? s.hz / 42 : r.reverse ? s.back / 75 : 1)) %
+              (s.monitor ? 1 : r.prod ? s.hz / 42 : r.reverse ? s.back / 75 : 1)) %
           1
         const p = path.getPoint(u)
         run.setMatrixAt(i, mx.makeScale(size, size, size).setPosition(p))
@@ -745,9 +765,15 @@ export async function setup(canvas, s) {
                         ]
     for (let i = 0; i < 3; i++) {
       const [name = '', x = 0, y = 0, z = 0, side = ''] = slots[i] || []
-      label(i, name, V(x, y, z), side)
+      label(i, s.monitor && view !== 3 ? '' : name, V(x, y, z), side)
     }
     renderer.render(scene, cam)
+    // Limit the number of queued WebGL frames on slower adapters.
+    if (gl.fenceSync) {
+      if (fence) gl.deleteSync(fence)
+      fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+      gl.flush()
+    }
   }
   preset(0)
   return {
@@ -755,6 +781,17 @@ export async function setup(canvas, s) {
     preset,
     scale,
     lite,
+    ready() {
+      if (!fence) return true
+      if (gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED) return false
+      gl.deleteSync(fence)
+      fence = null
+      return true
+    },
+    project(xyz) {
+      const q = V(...xyz).project(cam)
+      return [((1 + q.x) * width) / 2, ((1 - q.y) * height) / 2, q.z]
+    },
     get view() {
       return view
     },

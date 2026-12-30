@@ -6,7 +6,7 @@
     <title>SmarTer · 柱式陶瓷膜车间</title>
     <link rel="stylesheet" href="./src/app.css" />
   </head>
-  <body>
+  <body class="monitoring">
     <header>
       <svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true">
         <path fill="#087cf0" d="M4 19C7 11 16 9 20 1c2 5 11 10 14 16-8-5-17 7-30 2Z" />
@@ -15,8 +15,19 @@
       </svg>
       <strong>SmarTer</strong><i></i>
       <h1>柱式陶瓷膜车间</h1>
+
+      <div class="tabs">
+        <button id="monitorTab">运行监控</button><button id="demoTab">流程演示</button>
+      </div>
       <div class="grow"></div>
-      <span class="env">模拟运行</span><button id="fault" data-icon="alert">故障演练</button
+      <button id="source" title="选择模拟配置或外部数据接口">
+        <span id="quality"></span><span id="sourceName">模拟数据</span
+        ><svg viewBox="0 0 12 8" width="11" height="8">
+          <path d="m1 1 5 5 5-5" stroke="currentColor" stroke-width="1.6" fill="none" />
+        </svg>
+      </button>
+      <button id="modify" data-icon="edit">修改数据</button
+      ><button id="fault" data-icon="alert">故障演练</button
       ><button id="help" title="操作指南" data-icon="help"><span>操作指南</span></button
       ><button id="full" title="全屏" data-icon="full"></button>
     </header>
@@ -27,7 +38,13 @@
           aria-label="柱式陶瓷膜三维交互车间"
         ></canvas>
         <div id="labels"></div>
+        <div id="overlay"></div>
+        <div id="pins"></div>
+        <div id="viewState"><span id="viewMode"></span><span id="viewWarn"></span></div>
         <div class="caption"><b>M01</b><span id="loc">柱式膜组 · X200</span></div>
+        <button id="compatibility" hidden title="当前使用兼容画面，点击刷新后重新尝试 WebGL">
+          兼容视图 · 重试 3D
+        </button>
         <div id="tools">
           <button id="tags" data-icon="tag" title="显示或隐藏标注" class="selected"></button
           ><button id="plus" title="放大" data-icon="plus"></button
@@ -49,7 +66,32 @@
           正在载入柱式陶瓷膜车间…
         </div>
       </div>
-      <aside>
+      <aside id="console">
+        <div id="desk">
+          <div class="row title">
+            <span data-icon="sliders"></span>阀门控制
+            <div class="grow"></div>
+            <span id="valveSummary"></span>
+          </div>
+          <div id="valves"></div>
+          <div id="selectInfo">
+            <div class="row">
+              <b id="activeName"></b>
+              <div class="grow"></div>
+              <span id="positionText"></span>
+            </div>
+            <input type="range" min="0" max="100" step="1" id="opening" aria-label="目标开度" />
+            <div id="hintV" role="status"></div>
+          </div>
+          <div class="row title conditions">
+            <span data-icon="pump"></span>运行工况
+            <div class="grow"></div>
+            <button id="balance">液位推演</button>
+          </div>
+          <div id="modes"></div>
+          <div id="pumps"></div>
+          <div id="sourceTime"></div>
+        </div>
         <div id="panel">
           <div class="row title">
             <span data-icon="sliders"></span>操作控制台
@@ -83,6 +125,7 @@
           </div>
         </div>
       </aside>
+      <div id="readings"></div>
       <footer>
         <div class="player">
           <button id="play"></button><button id="reset" data-icon="reset" title="重置全部"></button
@@ -91,13 +134,21 @@
         <nav id="nav"></nav>
       </footer>
     </main>
-    <dialog>
+    <dialog id="guide">
       <div class="row">
         <h2>操作指南</h2>
         <div class="grow"></div>
         <button id="close" data-icon="close" title="关闭"></button>
       </div>
-      <h3>两种操作方式</h3>
+      <h3>运行监控</h3>
+      <p>
+        点击阀门行或画面中的阀门标记，使用「开」「关」和目标开度滑块。蓝色标记表示正在动作，绿色表示开通。切换工况会重新设置对应阀组。开启「液位推演」可按模拟流量计算两个水罐的液位变化。
+      </p>
+      <p>
+        「修改数据」编辑本机保存的模拟值。点击「模拟数据」接入只读 HTTPS
+        快照。接口断开时保留最后一帧并冻结流动。外部数据不能在本页修改。
+      </p>
+      <h3>流程演示</h3>
       <p>
         点击「自动演示」连续播放 15
         步。右侧主按钮只执行当前动作。暂停后，可用底部按钮继续自动演示，或用右侧按钮接管当前步骤。底部章节会载入预设工况并清零累计量。
@@ -113,8 +164,83 @@
       </p>
       <p class="notice">
         极膜环境科技 · 水务精灵<br />参考 JMtech-SICZ-X200，单支膜面积 22.7 m²，单组 8
-        支。剖面和管路为示意。模拟值与播放时间不代表真实工况，未连接现场设备。请勿用作吊装、加药、运行或安全操作依据。
+        支。剖面和管路为示意。模拟值与播放时间不代表真实工况。页面不会向现场设备发送控制指令。请勿用作吊装、加药、运行或安全操作依据。
       </p>
+    </dialog>
+    <dialog id="editor" class="sheet">
+      <form id="editForm">
+        <div class="row title">
+          <span data-icon="edit"></span>
+          <h2>修改数据</h2>
+          <button
+            type="button"
+            data-close="editor"
+            aria-label="关闭数据编辑"
+            data-icon="close"
+          ></button>
+        </div>
+        <p>
+          修改本机模拟工况。流量按当前工况的参考值填写，阀位和泵频率会影响画面中的实际模拟流量。
+        </p>
+        <div id="fieldGrid"></div>
+        <h3>阀门目标开度</h3>
+        <div id="openingGrid"></div>
+        <div class="row fileActions">
+          <button type="button" id="restoreConfig">恢复默认</button
+          ><button type="button" id="importConfig">导入 JSON</button
+          ><button type="button" id="exportConfig">导出 JSON</button>
+        </div>
+        <input type="file" id="fileConfig" accept=".json,application/json" hidden />
+        <div class="saveBar">
+          <div id="editError" role="alert"></div>
+          <div class="row">
+            <button type="button" data-close="editor">取消</button
+            ><button class="confirm">应用数据</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="connection" class="sheet">
+      <form id="connectForm">
+        <div class="row title">
+          <span data-icon="pulse"></span>
+          <h2>数据源</h2>
+          <button
+            type="button"
+            data-close="connection"
+            data-icon="close"
+            aria-label="关闭数据源"
+          ></button>
+        </div>
+        <p id="sourceDetail"></p>
+        <h3>外部数据 · 只读</h3>
+        <label
+          >HTTPS 快照地址<input
+            id="endpoint"
+            type="url"
+            required
+            placeholder="https://…/x200.json"
+            autocomplete="off"
+        /></label>
+        <p>
+          每 3
+          秒读取一次完整快照。接口需允许本页面跨域读取。请勿在网址中填写密钥，地址仅用于本次连接。
+        </p>
+        <details>
+          <summary>查看 JSON 格式</summary>
+          <p>
+            时间采用含时区的 ISO 8601 格式，数据质量为 good。流量和压力使用实测值，停用回路的流量填
+            0。阀位使用反馈百分比。
+          </p>
+          <pre id="schema"></pre>
+        </details>
+        <div id="connectError" role="alert"></div>
+        <div class="row fileActions">
+          <button type="button" id="local">使用模拟数据</button>
+          <div class="grow"></div>
+          <button class="confirm" id="connect">连接并校验</button>
+        </div>
+      </form>
     </dialog>
     <script type="module" src="./src/app.js"></script>
   </body>

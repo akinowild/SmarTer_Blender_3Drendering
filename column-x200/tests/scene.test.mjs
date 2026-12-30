@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { init, start, tick } from '../web/src/sim.js'
+import { valves, preset, calculate, modes } from '../web/src/telemetry.js'
 const file = (p) => new URL('../web/' + p, import.meta.url)
 test('两种渲染配置下的所有步骤和 8 个机位', async () => {
   const source = readFileSync(file('src/scene.js'), 'utf8')
@@ -53,6 +54,19 @@ test('两种渲染配置下的所有步骤和 8 个机位', async () => {
     }
     const world = await setup(canvas, s)
     assert.equal(world.lite, lite)
+    s.valvePoints = valves.map(([key, , , xyz]) => ({ key, xyz }))
+    s.openings = preset('filter')
+    const d = JSON.parse(readFileSync(file('telemetry.json')))
+    for (const mode in modes) {
+      d.mode = mode
+      s.k = modes[mode][1]
+      s.openings = preset(mode)
+      s.monitor = calculate(d, s.openings)
+      s.selectedValve = 'product'
+      world.frame(0.1)
+      for (const v of s.valvePoints) assert.ok(world.project(v.xyz).every(Number.isFinite))
+    }
+    s.monitor = null
     for (let k = 0; k < 17; k++) {
       Object.assign(s, init(k))
       if (k !== 15) {
@@ -65,5 +79,5 @@ test('两种渲染配置下的所有步骤和 8 个机位', async () => {
       }
     }
   }
-  assert.equal(frames, 272)
+  assert.equal(frames, 284)
 })

@@ -4,12 +4,14 @@ import { extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../web/', import.meta.url))
-const port = Number(process.env.PORT || 5174)
+const portArg = process.argv.indexOf('--port')
+const port = Number((portArg > 0 ? process.argv[portArg + 1] : process.env.PORT) || 5174)
 const types = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.webp': 'image/webp',
+  '.json': 'application/json; charset=utf-8',
   '.bin': 'application/octet-stream',
   '.txt': 'text/plain; charset=utf-8',
 }

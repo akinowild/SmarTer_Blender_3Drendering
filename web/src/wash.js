@@ -74,7 +74,8 @@ $('#toPlan').onclick = () => {
 }
 async function start() {
   const defaults = validate(await get('telemetry.json')),
-    geometry = await get('assets/geometry.json')
+    geometry = await get('assets/geometry.json'),
+    lighting = await get('lighting.json').catch(() => null)
   function readLocal() {
     try {
       return validate(JSON.parse(localStorage.getItem(key)))
@@ -105,10 +106,14 @@ async function start() {
         toast('当前浏览器不支持保存，请导出 JSON')
       }
   }
-  const world = visual(geometry, (k) => {
-    selected = k
-    panel()
-  })
+  const world = visual(
+    geometry,
+    (k) => {
+      selected = k
+      panel()
+    },
+    lighting,
+  )
   const script = [
     [
       '洗车',
@@ -119,8 +124,8 @@ async function start() {
     [
       '格栅调节',
       'fill',
-      'plant',
-      '格栅拦住大块杂物。调节池暂存并混合来水，缓冲水量、水质波动，提升泵再将水送往混凝池。',
+      'pit',
+      '废水经过格栅，流入地下收集调节池。潜水提升泵 P0 将池水沿立管送入地面上的混凝搅拌池。',
     ],
     [
       '混凝沉淀',

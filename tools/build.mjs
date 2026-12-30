@@ -15,13 +15,17 @@ for (const path of [
   'assets/wash.bin',
   'src/wash.js',
   'src/wash.css',
+  'src/lighting.js',
   'src/visual.js',
+  'lighting.json',
   'src/process.js',
   'assets/geometry.json',
   'telemetry.json',
   'training.html',
   'index.html',
-  ...['all', 'bay', 'plant', 'film'].map((k) => 'assets/views/' + k + '.webp'),
+  ...['all', 'bay', 'pit', 'plant', 'film'].flatMap((k) =>
+    ['', '-soft'].map((mode) => 'assets/views/' + k + mode + '.webp'),
+  ),
 ]) {
   const key = path.replace(/^(src|vendor\/three)\//, '')
   source[key] = await readFile(new URL(path, web), 'base64')
@@ -63,7 +67,7 @@ async function boot(packed) {
     'three.module.min.js',
     ...(training
       ? ['sim.js', 'scene.js', 'app.js']
-      : ['process.js', 'visual.js', 'wash.js']),
+      : ['process.js', 'lighting.js', 'visual.js', 'wash.js']),
   ]) {
     let body = code(file)
     for (const [k, path] of Object.entries(mods)) {

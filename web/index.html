@@ -39,6 +39,19 @@
             /></svg
           >用水测算
         </button>
+        <button
+          id="lightToggle"
+          popovertarget="lighting"
+          title="光影设置"
+          aria-label="光影设置"
+        >
+          <svg aria-hidden="true" class="ico" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4" />
+            <path
+              d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+            /></svg
+          ><span>光影</span>
+        </button>
         <button id="fullscreen" aria-label="全屏展示" title="全屏展示">
           <svg aria-hidden="true" class="ico" viewBox="0 0 24 24">
             <path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" />
@@ -46,6 +59,30 @@
         </button>
       </nav>
     </header>
+    <section id="lighting" class="glass" aria-label="光影设置" popover>
+      <div class="line">
+        <h2>光影设置</h2>
+        <div class="spacer"></div>
+        <button id="resetLight">恢复默认</button>
+        <button
+          aria-label="关闭光影设置"
+          popovertarget="lighting"
+          popovertargetaction="hide"
+        >
+          ✕
+        </button>
+      </div>
+      <div class="lightPresets"></div>
+      <div class="sliders"></div>
+      <small class="fixedTip"
+        >窗光占比越高，侧光与阴影越明显。<button id="orbitLight">
+          进入自由 3D 调整主光方位
+        </button></small
+      >
+      <small class="orbitTip"
+        >主光方位控制阴影方向。窗光占比为零时，只保留柔光。</small
+      >
+    </section>
     <main>
       <section id="main">
         <div class="scene">
@@ -53,6 +90,7 @@
             <div id="views">
               <button data-view="all" class="on">站区全景</button
               ><button data-view="bay">洗车间</button
+              ><button data-view="pit">地下池</button
               ><button data-view="plant">预处理</button
               ><button data-view="film">四层膜池</button
               ><button data-view="orbit">自由 3D</button>
@@ -61,11 +99,14 @@
           <div id="stage">
             <div id="floor"></div>
             <div id="frameBounds" aria-hidden="true"></div>
-            <img
-              id="render"
-              src="assets/views/all.webp"
-              alt="同层布置的双工位洗车间和水处理站"
-            /><canvas id="gl" hidden></canvas><canvas id="fx"></canvas>
+            <div id="lightLayers">
+              <img
+                id="render"
+                src="assets/views/all.webp"
+                alt="双工位洗车间、地下调节池和水处理站"
+              /><img id="soft" alt="" />
+            </div>
+            <canvas id="gl" hidden></canvas><canvas id="fx"></canvas>
             <div id="spots"></div>
             <small id="hint"></small>
           </div>
@@ -75,7 +116,7 @@
               ><span>反洗</span><span>化洗</span>
             </div>
             <div class="spacer"></div>
-            <button class="glass" id="tags">
+            <button class="glass" id="tags" aria-label="阀位标注">
               <svg aria-hidden="true" class="ico" viewBox="0 0 24 24">
                 <path
                   d="M12 21s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12Zm0-9a3 3 0 1 1 0-6 3 3 0 1 1 0 6Z"
@@ -289,7 +330,9 @@
       </div>
       <h3>从格栅到喷淋回用</h3>
       <p>
-        双工位洗车间与水处理站在同一地坪。格栅拦截大块杂物，调节池缓冲水量和水质波动，提升泵将池水送入混凝池。投药搅拌后，细颗粒聚成絮团，沿斜板沉入泥斗。残留絮体和油滴随微气泡上浮，刮渣机将浮渣推入独立槽。气浮出水作为原水进入单模块四层碳化硅平板膜池，透过水经紫外消毒后进入回用箱，供喷淋泵取用。
+        洗车废水经地面格栅拦截杂物后，流入地坪下方的收集调节池。池内隔板引导水流，缓冲水量和水质波动。潜水提升泵
+        P0
+        通过立管把水送入地面上的混凝搅拌池。投药搅拌后，细颗粒聚成絮团，沿斜板沉入泥斗。残留絮体和油滴随微气泡上浮，刮渣机将浮渣推入独立槽。气浮出水作为原水进入单模块四层碳化硅平板膜池，透过水经紫外消毒后进入回用箱，供喷淋泵取用。
       </p>
       <h3>反洗、清洗和排泥</h3>
       <p>

@@ -1,6 +1,6 @@
 # SmarTer · 平板膜洗车废水回用
 
-双工位洗车间与水处理站在同一地坪。格栅拦截大块杂物，调节池缓冲水量和水质波动，提升泵将池水送入混凝池。投药搅拌后，细颗粒聚成絮团，沿斜板沉入泥斗。残留絮体和油滴随微气泡上浮，刮渣机将浮渣推入独立槽。气浮出水作为原水进入单模块四层碳化硅平板膜池，透过水经紫外消毒后进入回用箱，供喷淋泵取用。污泥经叠螺机脱水。化洗废液单独收集外运。管线和阀组用于工艺讲解，布置和尺寸未按施工图校核。
+洗车废水经地面格栅拦截杂物后，流入地坪下方的收集调节池。池内隔板引导水流，缓冲水量和水质波动。潜水提升泵 P0 通过立管把水送入地面上的混凝搅拌池。投药搅拌后，细颗粒聚成絮团，沿斜板沉入泥斗。残留絮体和油滴随微气泡上浮，刮渣机将浮渣推入独立槽。气浮出水作为原水进入单模块四层碳化硅平板膜池，透过水经紫外消毒后进入回用箱，供喷淋泵取用。污泥经叠螺机脱水。化洗废液单独收集外运。管线和阀组用于工艺讲解，布置和尺寸未按施工图校核。
 
 ## 启动
 
@@ -8,14 +8,23 @@
 
 - `npm run check` 检查两个项目，包含洗车回用、膜塔安装及柱状膜测试。
 - `npm run build` 生成 dist/SmarTer-offline.html，下载后直接用浏览器打开。该单文件内嵌配置、引擎、两套模型及渲染图。
-- 主页面可切换站区全景、洗车间、预处理、四层膜池和自由 3D。四个固定视角采用 Blender 渲染和同机位投影的动态示意，支持无 WebGL 环境。自由视角可拖动、滚轮缩放，需 WebGL 2 和 DecompressionStream。
+- 主页面可切换站区全景、洗车间、地下池、预处理、四层膜池和自由 3D。五个固定视角采用 Blender 渲染和同机位投影的动态示意，支持无 WebGL 环境。自由视角可拖动、滚轮缩放，需 WebGL 2 和 DecompressionStream。
 - 点击「膜塔安装实训」进入原独立训练场景，使用 WebGL 2。通过「平板膜监控」返回膜池视角。安装训练有独立进度，不读写监控数据。
 
 ## [Issue #13](https://github.com/akinowild/SmarTer_Blender_3Drendering/issues/13) 验收
 
-- 站区全景可看到同一地坪上的两个车位和处理站。选「格栅调节」「混凝沉淀」「溶气气浮」分别查看前排水槽的流向、沉降和刮渣，再选「膜过滤」检查单塔四层。
+- 双车位和混凝等设备在地面，收集调节池下沉。选「格栅调节」「混凝沉淀」「溶气气浮」分别查看前排水槽的流向、沉降和刮渣，再选「膜过滤」检查单塔四层。
 - 预处理动画共用进水流量，模拟时关闭 V1 后停止。搅拌、颗粒、微气泡、刮渣是工艺示意，现场只读接入时也不代表独立设备反馈。现有测算按案例处理能力计算，不从膜片数推算额定产能。
 - Blender 的 geometry.json 同步记录相机、流路及阀位。网页固定机位叠加动态刮板，Blender 文件内保留实体刮板及其动画。
+
+## 地下池与车间光影
+
+在底部点「地下池」，或选「格栅调节」进入剖面。以地坪为 0 m，演示模型的池底标高为 −2.05 m，水面为 −0.35 m。P0 在水面以下，出水管升至 +2.19 m，越过混凝池池沿后向下进水。剖面打开前壁以展示泵体和折板。P0 状态与管内流线由有效进水流量驱动，未接入独立泵反馈。水面标高仅供展示，和实时数据里的膜池液位分别表示不同池体。
+
+顶部「光影」提供车间日光、柔光、检修补光三套预设。固定机位以两张同机位 Cycles 图像混合窗光，曝光和对比度只影响模型。自由 3D 使用实时阴影，可旋转主光。窗光占比大于零时可以看到投影方向变化。调整会保存在当前浏览器，点「恢复默认」清除本地覆盖。设置不写入设备，也不改变运行工况、测算和安装实训。
+
+- `web/lighting.json` 的 `default` 指向 `presets` 中的预设。每项包含 `name`、窗光占比 `window`（0–100%）、曝光补偿 `exposure`（−1 至 +1 EV）、对比度 `contrast`（75–125%）及自由视角主光方位 `angle`（−180° 至 180°）。修改后重新打包离线文件。已调过光的浏览器需点「恢复默认」应用新默认值。
+- Blender 打开「场景属性 → 自定义属性」，调节「窗光强度」「柔光强度」「池内补光」「窗光柔和度」。前三项为原灯功率的倍数，最后一项为太阳光源角度（度）。切到渲染视图查看，模型已保存驱动器，无需运行附加脚本。直接修改 .blend 后请在相应机位重新出图，重建脚本会覆盖手动修改。
 
 ## 演示方法
 
@@ -59,15 +68,19 @@
 
 web/src/process.js 管理数据校验、状态、推演和水量核算。web/src/visual.js 负责网格加载、投影和动画。web/src/wash.js 负责页面和轮询。原实训入口是 web/training.html。
 
-使用 Blender 5.3.1 打开 blender/SmarTer_Wash.blend，主相机 all，另有 bay、plant、film。播放 1–240 帧可查看喷淋、搅拌、沉降、气浮、刮渣和液位关键帧。完整工况由网页驱动。保留原安装模型 SiC_Membrane_Hall.blend。
+使用 Blender 5.3.1 打开 blender/SmarTer_Wash.blend，主相机 all，另有 bay、pit、plant、film。播放 1–240 帧可查看喷淋、搅拌、沉降、气浮、刮渣和液位关键帧。完整工况由网页驱动。保留原安装模型 SiC_Membrane_Hall.blend。
 
 如需从原模型重建，在副本中执行以下命令。在仓库根目录运行命令。重建将覆盖派生模型和几何配置，改过模型时应先备份。需 Blender 5.3.1、NumPy 和 ImageMagick。
 
 ```sh
 mkdir -p renders
-SHOTS=all,bay,plant,film blender --background --python tools/wash.py
+LIGHTS=main,soft SHOTS=all,bay,pit,plant,film SPP=5 blender --background --python tools/wash.py
 blender --background --python tools/export_wash.py
-for k in all bay plant film; do convert renders/$k.png -quality 91 web/assets/views/$k.webp; done
+for k in all bay pit plant film; do
+  for suffix in "" "-soft"; do
+    convert "renders/$k$suffix.png" -quality 93 "web/assets/views/$k$suffix.webp"
+  done
+done
 npm run check
 npm run build
 ```

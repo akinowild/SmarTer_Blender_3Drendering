@@ -85,7 +85,18 @@ for (g, k), arrs in parts.items():
         data += b"\0"
     groups.append([g, k, len(a)])
 head = json.dumps([colors, groups], ensure_ascii=False).encode()
-required = {"bay", "fixed", "mixer", "scraper", "layer1", "layer2", "layer3", "layer4"}
+required = {
+    "pit",
+    "liftPump",
+    "bay",
+    "fixed",
+    "mixer",
+    "scraper",
+    "layer1",
+    "layer2",
+    "layer3",
+    "layer4",
+}
 missing = required - {g for g, k, n in groups}
 if missing:
     raise ValueError(f"Missing mesh groups: {sorted(missing)}. Check collection names.")

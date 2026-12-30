@@ -16,13 +16,13 @@ s.render.use_sequencer = False
 s.render.use_border = False
 s.render.resolution_percentage = 100
 s.render.engine = "CYCLES"
-s.cycles.samples = 8
+s.cycles.samples = 32
 s.cycles.max_bounces = 4
 s.cycles.use_denoising = True
 s.cycles.use_adaptive_sampling = True
 s.view_settings.view_transform = "AgX"
 s.view_settings.look = "AgX - Medium High Contrast"
-s.view_settings.exposure = 0
+s.view_settings.exposure = -0.32
 s.render.film_transparent = True
 s.render.image_settings.file_format = "PNG"
 s.render.image_settings.color_mode = "RGBA"
@@ -30,7 +30,7 @@ w = b.data.worlds.new("日光")
 w.use_nodes = True
 s.world = w
 w.node_tree.nodes.get("Background").inputs[0].default_value = (0.69, 0.82, 1, 1)
-w.node_tree.nodes.get("Background").inputs[1].default_value = 0.65
+w.node_tree.nodes.get("Background").inputs[1].default_value = 0.33
 font = next(f for f in b.data.fonts if f.packed_file)
 import random
 from mathutils import Matrix
@@ -339,13 +339,32 @@ for o in list(s.objects):
     o.location = bay(o.location)
     o.scale *= 0.76
     o["batch"] = "bay"
-group("00 · 同层站区")
-box("基础", (0, 1, -0.32), (24.9, 9.6, 0.58), dark, 0.16)
-box("地坪", (0, 1, -0.09), (24.72, 9.42, 0.18), slab, 0.08)
+# Section through the slab and foundation. The open front is a drawing cut,
+# not a translucent slab obscuring the below-grade pump.
+group("00 · 站区地坪与局部剖口")
+left, right, rear = 0.34, 2.80, 0.45
+for title, width, depth, z, thickness, material in [
+    ("基础", 24.9, 9.6, -0.32, 0.58, dark),
+    ("地坪", 24.72, 9.42, -0.09, 0.18, slab),
+]:
+    for x0, x1, y0, y1 in [
+        (-width / 2, left, 1 - depth / 2, 1 + depth / 2),
+        (right, width / 2, 1 - depth / 2, 1 + depth / 2),
+        (left, right, rear, 1 + depth / 2),
+    ]:
+        box(
+            title,
+            ((x0 + x1) / 2, (y0 + y1) / 2, z),
+            (x1 - x0, y1 - y0, thickness),
+            material,
+            0.034,
+        )
 for x in range(-12, 13, 2):
-    box("分仓缝", (x, 1, 0.002), (0.016, 9.2, 0.003), steel)
+    start = rear if left < x < right else -3.6
+    box("分仓缝", (x, (5.6 + start) / 2, 0.002), (0.016, 5.6 - start, 0.003), steel)
 for y in (-3.48, 1.26, 5.33):
-    box("检修线", (6, y, 0.007), (12, 0.045, 0.012), yellow)
+    for x0, x1 in ([(0, left), (right, 12)] if y < rear else [(0, 12)]):
+        box("检修线", ((x0 + x1) / 2, y, 0.007), (x1 - x0, 0.045, 0.012), yellow)
 for i in range(2):
     for j in range(6):
         box(
@@ -454,13 +473,35 @@ for j in range(9):
         (0.1, 0.4, j),
     )
 tag(-0.08, -2.24, 0.211, 0.87, "格栅")
-group("02 · 均质均量与提升")
+group("02 · 地下收集调节池")
+pit_bottom = -2.05
+pit_level = -0.35
 y = -1.02
-basin(1.57, y, 2.28, 2.77, 1.88, "01   收集调节", sea)
+basin(1.57, y, 2.28, 2.77, -pit_bottom, "01   地下调节池", sea)
+# Lower the whole tank as a unit. The slab is at Z=0 and the cope is flush.
+for o in col.objects:
+    o.location.z += pit_bottom
+    o["batch"] = "pit"
+    if o.name.startswith("液面"):
+        o.location.z = pit_level
+for side in [-1, 1]:
+    x = 1.57 + side * 1.186
+    box("地下挡墙", (x, -1.02, -1.04), (0.119, 2.85, 2.08), slab, 0.013)
+    for i in range(9):
+        box(
+            "剖面标线",
+            (x, -2.455, -0.117 - i * 0.224),
+            (0.114, 0.016, 0.066),
+            yellow,
+            0.003,
+            (0, -0.45, 0),
+        )
+    box("地坪收边", (x, -1.02, 0.018), (0.124, 2.85, 0.03), yellow, 0.004)
+box("池底垫层", (1.57, -1.02, pit_bottom - 0.068), (2.5, 2.87, 0.14), slab, 0.023)
 for i in range(5):
     box(
         "缓流折板",
-        (0.92 + i * 0.31, y + (-1) ** i * 0.49, 0.96),
+        (0.89 + i * 0.275, y + (-1) ** i * 0.49, -1.08),
         (0.068, 1.53, 1.28),
         steel,
         0.018,
@@ -471,12 +512,49 @@ for j in range(68):
         (
             random.uniform(0.61, 2.5),
             random.uniform(-2.27, 0.21),
-            random.uniform(0.51, 1.69),
+            random.uniform(-1.54, -0.39),
         ),
         random.uniform(0.02, 0.055),
         gold,
     )
-pump("P0", 2.29, -0.14, 2.08)
+# P0 sits on the intact right-hand slab, beyond the cut edge at x=2.80.
+# Only the inlet pipe and strainer descend below grade in the last chamber.
+group("02B · P0 地面自吸提升泵")
+px, py, pz = 3.18, -2.98, 0.48
+sx, sy, sz = 2.33, -1.78, -1.46
+box("P0 地脚基础", (3.49, py, 0.067), (1.25, 0.76, 0.134), slab, 0.02)
+box("P0 底座", (3.49, py, 0.163), (1.21, 0.72, 0.058), dark, 0.012)
+for x in [2.97, 4.01]:
+    for y0 in [py - 0.302, py + 0.302]:
+        disk("地脚螺栓", x, y0, 0.208, 0.033, 0.04, steel)
+box("泵脚", (px, py, 0.247), (0.29, 0.44, 0.118), blue, 0.016)
+box("电机支座", (3.77, py, 0.246), (0.42, 0.35, 0.112), blue, 0.012)
+for name, x0, x1, r, m in [
+    ("进水法兰", 2.825, 2.875, 0.136, steel),
+    ("进水短节", 2.87, 3.06, 0.086, ocean),
+    ("泵盖", 3.00, 3.055, 0.224, blue),
+    ("自吸泵壳", 3.045, 3.32, 0.271, ocean),
+    ("联轴器护罩", 3.32, 3.525, 0.123, yellow),
+    ("电机", 3.52, 3.99, 0.183, ocean),
+    ("风扇罩", 3.99, 4.055, 0.192, blue),
+]:
+    tube(name, (x0, py, pz), (x1, py, pz), r, m, 40)
+for j in range(8):
+    x = 3.554 + j * 0.053
+    tube("电机散热鳍片", (x, py, pz), (x + 0.018, py, pz), 0.202, blue, 32)
+box("接线盒", (3.74, py, 0.703), (0.23, 0.204, 0.105), ocean, 0.012)
+disk("出水短节", px, py, 0.768, 0.102, 0.132, ocean)
+disk("出水法兰", px, py, 0.835, 0.142, 0.045, steel)
+disk("提升管法兰", px, py, 1.77, 0.098, 0.054, steel)
+box("泵号牌", (px, py - 0.264, 0.485), (0.30, 0.038, 0.17), blue, 0.017)
+label("P0", (px, py - 0.29, 0.485), 0.115, white)
+for o in col.objects:
+    o["batch"] = "liftPump"
+group("02C · P0 吸水管滤网")
+disk("滤网接头", sx, sy, sz + 0.135, 0.111, 0.058, steel)
+disk("吸水滤筒", sx, sy, sz, 0.092, 0.218, dark)
+for i in range(5):
+    disk("滤筒格栅", sx, sy, sz - 0.097 + i * 0.047, 0.105, 0.017, steel)
 group("03 · 加药搅拌及絮凝")
 basin(4.09, y, 2.17, 2.77, 1.88, "02   混凝搅拌", teal)
 for x in [3.4, 4.7]:
@@ -673,14 +751,19 @@ lines = {
         [-10.29, -1.87, 0.16],
         [-0.12, -1.87, 0.16],
         [-0.12, -1.1, 0.16],
-        [0.86, -1.1, 0.16],
-        [0.86, -1.1, 0.59],
+        [-0.12, -1.1, -0.19],
+        [0.696, -1.1, -0.19],
+        [0.696, -1.1, -0.62],
     ],
     "lift": [
-        [2.29, -0.35, 0.51],
-        [2.29, -0.35, 2.53],
-        [3.31, -0.35, 2.53],
-        [3.31, -0.35, 1.56],
+        [sx, sy, sz],
+        [sx, sy, pz],
+        [sx, py, pz],
+        [px, py, pz],
+        [px, py, 2.19],
+        [px, -1.78, 2.19],
+        [3.31, -1.78, 2.19],
+        [3.31, -1.78, 1.56],
     ],
     "mix": [[4.71, -1.7, 1.56], [5.86, -1.7, 1.56]],
     "separate": [[7.67, -0.47, 1.82], [8.66, -0.47, 1.82], [8.66, -0.47, 0.6]],
@@ -782,23 +865,65 @@ for k, (u, v, h) in anchors.items():
 group("17 · 机位和灯光")
 
 
-def area(p, t, size, power, color):
-    a = b.data.lights.new("柔光", "AREA")
+# Named Cycles lights, matching the installation hall's window / roof / task rig.
+def light(name, p, t, power, color, width=0, height=0):
+    a = b.data.lights.new(name, "AREA" if width else "SUN")
     a.energy = power
-    a.shape = "DISK"
-    a.size = size
     a.color = color
-    o = obj("柔光", a, p)
+    if width:
+        a.shape = "RECTANGLE"
+        a.size = width
+        a.size_y = height
+    else:
+        a.angle = math.radians(6)
+    o = obj(name, a, p)
     o.rotation_euler = (Vector(t) - Vector(p)).to_track_quat("-Z", "Y").to_euler()
+    return a
 
 
-area((-6, -6, 14), (0, 0, 2), 8, 2350, (1, 0.89, 0.78))
-area((7, -8, 7), (0, 0, 3), 7, 1700, (0.76, 0.87, 1))
-area((0, 6, 11), (0, 0, 3), 7, 2100, (0.73, 0.9, 1))
+sun = light("01 西侧窗光", (-8, 3.05, 7.9), (0, 0, 0), 5.2, (1, 0.815, 0.589))
+roof = light("02 漫射天窗", (-6.8, 2, 7.7), (-6, 0, 0), 760, (0.79, 0.90, 1), 8, 3)
+front = light("03 正面柔光", (3, -9, 5), (3, 0, 1), 1030, (0.83, 0.92, 1), 11, 5)
+edge = light("04 后窗轮廓", (5, 7, 6), (5, 1, 1), 1600, (0.68, 0.84, 1), 12, 2.45)
+top = light("05 顶部照明", (8, 0, 9), (7, 0, 0), 780, (0.85, 0.95, 1), 5, 3)
+pit_light = light(
+    "06 调节池检修灯",
+    (1.5, -2.65, -0.12),
+    (1.57, -1.16, -1.45),
+    44,
+    (0.62, 0.88, 1),
+    1.65,
+    0.22,
+)
+light("07 车间灯带", (-6, -1.9, 3.03), (-6, 0.6, 1), 116, (0.72, 0.90, 1), 8, 0.27)
+
+
+# Slider properties in Scene > Custom Properties. Simple variable drivers
+# require no embedded Python or auto-execution permissions.
+def control(name, value, minimum, maximum, targets):
+    s[name] = float(value)
+    s.id_properties_ui(name).update(min=minimum, max=maximum, default=float(value))
+    for owner, field, factor in targets:
+        drv = owner.driver_add(field).driver
+        var = drv.variables.new()
+        var.name = "v"
+        var.targets[0].id_type = "SCENE"
+        var.targets[0].id = s
+        var.targets[0].data_path = '["' + name + '"]'
+        drv.expression = f"v*{factor}"
+
+
+control("窗光强度", 1, 0, 2, [(sun, "energy", sun.energy)])
+control(
+    "柔光强度", 1, 0.1, 2, [(a, "energy", a.energy) for a in (roof, front, edge, top)]
+)
+control("池内补光", 1, 0, 3, [(pit_light, "energy", pit_light.energy)])
+control("窗光柔和度", 6, 0.2, 25, [(sun, "angle", pi / 180)])
 views = {
-    "all": [(0, 1, 1.31), (5, -27, 19), 27.4, 1800, 1020],
+    "all": [(0, 1, 0.94), (5, -27, 17), 27.4, 1800, 1020],
     "bay": [(-6.13, 1.33, 1.85), (-5, -26, 11), 13.95, 1440, 900],
-    "plant": [(6, -0.5, 1.24), (0.82, -25, 11), 13.8, 1600, 830],
+    "plant": [(6, -0.5, 0.53), (0.82, -25, 10), 13.8, 1600, 920],
+    "pit": [(2.16, -1.06, 0.09), (-2, -25, 9.4), 8.44, 1440, 1010],
     "film": [(10.18, 3.51, 1.02), (-2, -24, 8), 3.97, 1260, 855],
 }
 (root / "renders").mkdir(exist_ok=True)
@@ -869,7 +994,14 @@ b.ops.wm.save_as_mainfile(
     filepath=str(root / "blender/SmarTer_Wash.blend"), compress=True
 )
 (root / "web/assets/geometry.json").write_text(
-    json.dumps({"views": views, "lines": lines, "anchors": anchors})
+    json.dumps(
+        {
+            "views": views,
+            "lines": lines,
+            "anchors": anchors,
+            "pit": {"bottom": pit_bottom, "level": pit_level, "pump": [px, py, pz]},
+        }
+    )
 )
 col.hide_render = True
 for k in os.getenv("SHOTS", "all").split(","):
@@ -879,7 +1011,7 @@ for k in os.getenv("SHOTS", "all").split(","):
     s.cycles.samples = int(os.getenv("SPP", "8"))
     for c in b.data.collections:
         if c.name.startswith(("14", "15")):
-            c.hide_render = k in ("film", "plant")
+            c.hide_render = k in ("film", "plant", "pit")
         if c.name.startswith(("01", "02", "03", "04", "05")):
             c.hide_render = k == "film"
     for o in s.objects:
@@ -888,5 +1020,16 @@ for k in os.getenv("SHOTS", "all").split(","):
     s.camera = cams[k]
     s.render.resolution_x = int(views[k][3] * factor)
     s.render.resolution_y = int(views[k][4] * factor)
-    s.render.filepath = str(root / ("renders/" + k + ".png"))
-    b.ops.render.render(write_still=True)
+    for variant in os.getenv("LIGHTS", "main").split(","):
+        assert variant in ("main", "soft")
+        s.cycles.samples = int(os.getenv("SPP", "8")) if variant == "main" else 3
+        s["窗光强度"] = 1.0 if variant == "main" else 0.0
+        s["柔光强度"] = 1.0 if variant == "main" else 1.65
+        s.update_tag()
+        s.frame_set(79)
+        b.context.view_layer.update()
+        print(k, variant, sun.energy, front.energy)
+        assert (sun.energy > 0) == (variant == "main")
+        suffix = "" if variant == "main" else "-soft"
+        s.render.filepath = str(root / ("renders/" + k + suffix + ".png"))
+        b.ops.render.render(write_still=True)

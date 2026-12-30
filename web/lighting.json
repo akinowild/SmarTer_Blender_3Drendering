@@ -1,0 +1,8 @@
+{
+  "default": "day",
+  "presets": {
+    "day": { "name": "车间日光", "window": 100, "exposure": 0, "contrast": 100, "angle": -110 },
+    "soft": { "name": "柔光", "window": 0, "exposure": 0.15, "contrast": 97, "angle": -110 },
+    "detail": { "name": "检修补光", "window": 35, "exposure": 0.35, "contrast": 106, "angle": 25 }
+  }
+}

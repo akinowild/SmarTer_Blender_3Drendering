@@ -159,15 +159,91 @@ for (const file of ['hall', 'wash'])
       at += 9 * size + (size % 2)
     }
     assert.equal(at, buf.length)
-    assert.ok(groups.some(([k]) => k === (file === 'hall' ? 'tower' : 'upper')))
+    assert.ok(groups.some(([k]) => k === (file === 'hall' ? 'tower' : 'bay')))
   })
 test('多机位、流向和离线依赖', () => {
   const g = JSON.parse(read('assets/geometry.json'))
   for (const k of Object.keys(g.views))
-    assert.equal(read('assets/views/' + k + '.webp').toString('ascii', 8, 12), 'WEBP')
+    assert.equal(
+      read('assets/views/' + k + '.webp').toString('ascii', 8, 12),
+      'WEBP',
+    )
   for (const [k] of valves) assert.ok(g.lines[k])
   assert.ok(read('src/visual.js').toString().includes('window.washModel'))
   assert.ok(read('src/wash.js').toString().includes('window.washSnapshot'))
   assert.ok(read('training.html').toString().includes('index.html#membrane'))
   assert.ok(read('index.html').toString().includes('training.html'))
+})
+test('洗车场景只有单塔四层，层距与原库一致', () => {
+  const buf = gunzipSync(read('assets/wash.bin'))
+  const n = buf.readUInt32LE(0)
+  const [, groups] = JSON.parse(buf.subarray(4, 4 + n))
+  const layers = new Map()
+  let offset = 4 + n
+  for (const [g, , count] of groups) {
+    if (g.startsWith('layer')) {
+      const points = layers.get(g) ?? new Set()
+      for (let i = 0; i < count; i++)
+        points.add(buf.readInt16LE(offset + 6 * i + 4))
+      layers.set(g, points)
+    }
+    offset += 9 * count + (count % 2)
+  }
+  assert.deepEqual([...layers.keys()].sort(), [
+    'layer1',
+    'layer2',
+    'layer3',
+    'layer4',
+  ])
+  const base = Math.min(...layers.get('layer1'))
+  for (let i = 1; i <= 4; i++)
+    assert.equal(Math.min(...layers.get('layer' + i)) - base, 240 * (i - 1))
+  assert.ok(!groups.some(([g]) => g === 'tower' || g === 'upper'))
+  assert.ok(!read('src/visual.js').toString().includes("'hall'"))
+})
+test('洗车站旁预处理顺序、气浮到膜池和阀位投影', () => {
+  const { anchors, lines } = JSON.parse(read('assets/geometry.json'))
+  const paths = ['feed', 'lift', 'mix', 'separate', 'inlet'].map(
+    (k) => lines[k],
+  )
+  assert.ok(paths[0][0][0] < 0)
+  for (let i = 1; i < paths.length; i++)
+    assert.ok(paths[i - 1].at(-1)[0] < paths[i][0][0])
+  assert.ok(paths.at(-1).at(-1)[1] > 3)
+  for (const [key] of valves) {
+    const p = anchors[key]
+    assert.equal(p.length, 3)
+    assert.ok(
+      lines[key].slice(1).some((b, i) => {
+        const a = lines[key][i]
+        return p.every(
+          (x, j) => x >= Math.min(a[j], b[j]) && x <= Math.max(a[j], b[j]),
+        )
+      }),
+      key,
+    )
+  }
+})
+test('自动演示的预处理段保持供水，关闭进水阀后停流', () => {
+  const d = data()
+  for (const mode of [
+    'reuse',
+    'fill',
+    'fill',
+    'fill',
+    'filter',
+    'reuse',
+    'backwash',
+    'cip',
+  ]) {
+    d.mode = mode
+    d.valves = preset(mode)
+    const q = measure(d, d.valves)
+    assert.equal(q.alarm, '')
+    if (mode === 'fill') {
+      assert.ok(q.feed > 0)
+      assert.equal(measure(d, { ...d.valves, inlet: 0 }).feed, 0)
+    }
+    integrate(d, q, 7 * 120)
+  }
 })
